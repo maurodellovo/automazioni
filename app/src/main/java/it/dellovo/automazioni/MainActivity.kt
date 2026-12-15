@@ -105,9 +105,19 @@ class MainActivity : Activity() {
         // ---- Regola sveglia
         col.addView(testo("Quando suona la sveglia", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(Switch(this).apply {
-            text = "Suoneria al massimo + vibrazione"; isChecked = prefs.sveglia
+            text = "Attiva"; isChecked = prefs.sveglia; setTypeface(typeface, Typeface.BOLD)
             setOnCheckedChangeListener { _, v -> prefs.sveglia = v; Azioni.programma(this@MainActivity); disegna() }
         })
+        if (prefs.sveglia) {
+            col.addView(CheckBox(this).apply {
+                text = "Suoneria al massimo (toglie silenzioso e Non disturbare)"; isChecked = prefs.svSuoneria
+                setOnCheckedChangeListener { _, v -> prefs.svSuoneria = v }
+            })
+            col.addView(CheckBox(this).apply {
+                text = "Vibrazione insieme alla suoneria"; isChecked = prefs.svVibrazione
+                setOnCheckedChangeListener { _, v -> prefs.svVibrazione = v }
+            })
+        }
         val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
         col.addView(testo(when {
             !prefs.sveglia -> "Disattivata"
@@ -120,10 +130,12 @@ class MainActivity : Activity() {
         // ---- Regola auto
         col.addView(testo("Quando si collega l'auto", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(Switch(this).apply {
-            text = "Volume dei media al massimo"; isChecked = prefs.auto
+            text = "Attiva: volume dei media al massimo"; isChecked = prefs.auto; setTypeface(typeface, Typeface.BOLD)
             setOnCheckedChangeListener { _, v -> prefs.auto = v; disegna() }
         })
-        if (!btOk()) {
+        if (!prefs.auto) {
+            col.addView(testo("Disattivata", 14f, alpha = 0.7f))
+        } else if (!btOk()) {
             col.addView(testo("Dai il permesso Bluetooth qui sopra per scegliere l'auto.", 14f, alpha = 0.8f))
         } else {
             col.addView(testo("Scegli il Bluetooth dell'auto (dispositivi già associati):", 14f, alpha = 0.8f))

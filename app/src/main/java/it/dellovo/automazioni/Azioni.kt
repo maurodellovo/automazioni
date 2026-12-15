@@ -15,6 +15,12 @@ class Prefs(ctx: Context) {
     var sveglia: Boolean
         get() = p.getBoolean("sveglia", true)
         set(v) = p.edit().putBoolean("sveglia", v).apply()
+    var svSuoneria: Boolean
+        get() = p.getBoolean("svSuoneria", true)
+        set(v) = p.edit().putBoolean("svSuoneria", v).apply()
+    var svVibrazione: Boolean
+        get() = p.getBoolean("svVibrazione", true)
+        set(v) = p.edit().putBoolean("svVibrazione", v).apply()
     var auto: Boolean
         get() = p.getBoolean("auto", true)
         set(v) = p.edit().putBoolean("auto", v).apply()
@@ -41,23 +47,27 @@ object Azioni {
     fun puoSveglieEsatte(ctx: Context) =
         Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    /** Suoneria attiva (niente silenzioso/vibrazione) e volume suoneria al massimo. */
+    /** Alla sveglia: in base alle opzioni, suoneria al massimo e/o vibrazione insieme alla suoneria. */
     fun suoneriaAlMassimo(ctx: Context): String {
+        val prefs = Prefs(ctx)
         val am = ctx.getSystemService(AudioManager::class.java)
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        return try {
+        val esiti = mutableListOf<String>()
+        if (prefs.svSuoneria) esiti += try {
             if (haNonDisturbare(ctx)) {
                 // toglie "Non disturbare", altrimenti la suoneria resterebbe muta
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             }
             am.ringerMode = AudioManager.RINGER_MODE_NORMAL
             am.setStreamVolume(AudioManager.STREAM_RING, am.getStreamMaxVolume(AudioManager.STREAM_RING), 0)
-            "Suoneria al massimo (${am.getStreamVolume(AudioManager.STREAM_RING)}/${am.getStreamMaxVolume(AudioManager.STREAM_RING)})" +
-                " · " + vibrazioneSuoneria(ctx)
+            "Suoneria al massimo (${am.getStreamVolume(AudioManager.STREAM_RING)}/${am.getStreamMaxVolume(AudioManager.STREAM_RING)})"
         } catch (e: SecurityException) {
             Log.w(TAG, e)
             "Serve l'accesso a \"Non disturbare\" per togliere il silenzioso"
-        }.also { Prefs(ctx).ultimo = ora() + " · " + it }
+        }
+        if (prefs.svVibrazione) esiti += vibrazioneSuoneria(ctx)
+        if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
+        return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · " + it }
     }
 
     fun puoScrivereImpostazioni(ctx: Context) = android.provider.Settings.System.canWrite(ctx)
