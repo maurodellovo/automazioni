@@ -84,6 +84,10 @@ class MainActivity : Activity() {
             "Serve per riconoscere quando si collega l'auto.") {
             requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
         }
+        permesso(col, "Modifica impostazioni di sistema", Azioni.puoScrivereImpostazioni(this),
+            "Serve per attivare la vibrazione insieme alla suoneria.") {
+            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+        }
         permesso(col, "Batteria senza restrizioni", batteriaOk(),
             "Evita che il telefono blocchi l'app quando è in background.") {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -101,7 +105,7 @@ class MainActivity : Activity() {
         // ---- Regola sveglia
         col.addView(testo("Quando suona la sveglia", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(Switch(this).apply {
-            text = "Suoneria attiva e volume suoneria al massimo"; isChecked = prefs.sveglia
+            text = "Suoneria al massimo + vibrazione"; isChecked = prefs.sveglia
             setOnCheckedChangeListener { _, v -> prefs.sveglia = v; Azioni.programma(this@MainActivity); disegna() }
         })
         val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime

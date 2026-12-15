@@ -52,11 +52,26 @@ object Azioni {
             }
             am.ringerMode = AudioManager.RINGER_MODE_NORMAL
             am.setStreamVolume(AudioManager.STREAM_RING, am.getStreamMaxVolume(AudioManager.STREAM_RING), 0)
-            "Suoneria al massimo (${am.getStreamVolume(AudioManager.STREAM_RING)}/${am.getStreamMaxVolume(AudioManager.STREAM_RING)})"
+            "Suoneria al massimo (${am.getStreamVolume(AudioManager.STREAM_RING)}/${am.getStreamMaxVolume(AudioManager.STREAM_RING)})" +
+                " · " + vibrazioneSuoneria(ctx)
         } catch (e: SecurityException) {
             Log.w(TAG, e)
             "Serve l'accesso a \"Non disturbare\" per togliere il silenzioso"
         }.also { Prefs(ctx).ultimo = ora() + " · " + it }
+    }
+
+    fun puoScrivereImpostazioni(ctx: Context) = android.provider.Settings.System.canWrite(ctx)
+
+    /** Attiva "Vibra quando squilla" (suoneria e vibrazione insieme). Su alcuni telefoni Android non lo permette. */
+    fun vibrazioneSuoneria(ctx: Context): String {
+        if (!puoScrivereImpostazioni(ctx)) return "vibrazione: manca il permesso \"Modifica impostazioni di sistema\""
+        return try {
+            android.provider.Settings.System.putInt(ctx.contentResolver, android.provider.Settings.System.VIBRATE_WHEN_RINGING, 1)
+            if (android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.VIBRATE_WHEN_RINGING, 0) == 1)
+                "vibrazione attiva" else "vibrazione: il telefono non ha accettato la modifica"
+        } catch (e: Exception) {
+            Log.w(TAG, e); "vibrazione: questo telefono non permette di cambiarla da un'app"
+        }
     }
 
     /** Volume dei media al massimo. */
