@@ -122,11 +122,16 @@ class MainActivity : Activity() {
                 setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
             })
         }
-        val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+        val info = getSystemService(AlarmManager::class.java).nextAlarmClock
+        val prossima = info?.triggerTime
+        // quale app ha impostato la "prossima sveglia" che vede Android (utile se l'orario non torna)
+        val daApp = info?.showIntent?.creatorPackage?.let { pkg ->
+            try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+        }
         col.addView(testo(when {
             !prefs.sveglia -> "Disattivata"
             prossima == null -> "Nessuna sveglia impostata nel telefono"
-            else -> "Prossima sveglia: ${Azioni.ora(prossima)} – interverrò a quell'ora" +
+            else -> "Prossima sveglia: ${Azioni.ora(prossima)}${if (daApp != null) " (impostata da: $daApp)" else ""} – interverrò a quell'ora" +
                 if (!Azioni.puoSveglieEsatte(this)) " (senza il permesso \"Sveglie e promemoria\" potrei tardare qualche minuto)" else ""
         }, 14f, alpha = 0.8f))
         col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
