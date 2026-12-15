@@ -1,0 +1,88 @@
+package it.dellovo.automazioni
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Build
+import android.util.Log
+
+/** Impostazioni salvate. */
+class Prefs(ctx: Context) {
+    private val p = ctx.getSharedPreferences("automazioni", Context.MODE_PRIVATE)
+    var sveglia: Boolean
+        get() = p.getBoolean("sveglia", true)
+        set(v) = p.edit().putBoolean("sveglia", v).apply()
+    var auto: Boolean
+        get() = p.getBoolean("auto", true)
+        set(v) = p.edit().putBoolean("auto", v).apply()
+    /** Indirizzi Bluetooth dei dispositivi "auto". */
+    var dispositivi: Set<String>
+        get() = p.getStringSet("dispositivi", emptySet()) ?: emptySet()
+        set(v) = p.edit().putStringSet("dispositivi", v).apply()
+    /** Orario (ms) per cui è programmato l'intervento sulla sveglia. */
+    var programmato: Long
+        get() = p.getLong("programmato", 0)
+        set(v) = p.edit().putLong("programmato", v).apply()
+    var ultimo: String
+        get() = p.getString("ultimo", "") ?: ""
+        set(v) = p.edit().putString("ultimo", v).apply()
+}
+
+object Azioni {
+    const val SCATTA = "it.dellovo.automazioni.SCATTA"
+    private const val TAG = "Automazioni"
+
+    fun haNonDisturbare(ctx: Context) =
+        ctx.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+
+    fun puoSveglieEsatte(ctx: Context) =
+        Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+    /** Suoneria attiva (niente silenzioso/vibrazione) e volume suoneria al massimo. */
+    fun suoneriaAlMassimo(ctx: Context): String {
+        val am = ctx.getSystemService(AudioManager::class.java)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        return try {
+            if (haNonDisturbare(ctx)) {
+                // toglie "Non disturbare", altrimenti la suoneria resterebbe muta
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+            }
+            am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+            am.setStreamVolume(AudioManager.STREAM_RING, am.getStreamMaxVolume(AudioManager.STREAM_RING), 0)
+            "Suoneria al massimo (${am.getStreamVolume(AudioManager.STREAM_RING)}/${am.getStreamMaxVolume(AudioManager.STREAM_RING)})"
+        } catch (e: SecurityException) {
+            Log.w(TAG, e)
+            "Serve l'accesso a \"Non disturbare\" per togliere il silenzioso"
+        }.also { Prefs(ctx).ultimo = ora() + " · " + it }
+    }
+
+    /** Volume dei media al massimo. */
+    fun mediaAlMassimo(ctx: Context): String {
+        val am = ctx.getSystemService(AudioManager::class.java)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
+        return "Volume media al massimo (${am.getStreamVolume(AudioManager.STREAM_MUSIC)}/${am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)})"
+            .also { Prefs(ctx).ultimo = ora() + " · " + it }
+    }
+
+    /** Programma l'intervento all'orario della prossima sveglia del telefono (qualsiasi app sveglia). */
+    fun programma(ctx: Context) {
+        val alarm = ctx.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(ctx, 1, Intent(ctx, SvegliaReceiver::class.java).setAction(SCATTA),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        alarm.cancel(pi)
+        val prefs = Prefs(ctx)
+        val prossima = alarm.nextAlarmClock?.triggerTime
+        if (!prefs.sveglia || prossima == null || prossima <= System.currentTimeMillis()) {
+            prefs.programmato = 0; return
+        }
+        if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
+        else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
+        prefs.programmato = prossima
+    }
+
+    fun ora(t: Long = System.currentTimeMillis()): String =
+        java.text.SimpleDateFormat("EEE d/MM HH:mm", java.util.Locale.ITALIAN).format(t)
+}
