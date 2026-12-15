@@ -114,20 +114,37 @@ object Azioni {
             .also { Prefs(ctx).ultimo = ora() + " · " + it }
     }
 
-    /** Vecchio metodo (orario della prossima sveglia): Xiaomi lo comunica in anticipo, quindi non si usa più. */
+    /**
+     * Programma un controllo all'orario della "prossima sveglia" che Android conosce.
+     * L'Orologio di Xiaomi, se la sveglia è a più di un'ora, comunica l'orario dell'avviso
+     * "sveglia imminente" (un'ora prima): al controllo si verifica se è così e si rimanda.
+     */
     fun programma(ctx: Context) {
         val alarm = ctx.getSystemService(AlarmManager::class.java)
-        alarm.cancel(PendingIntent.getBroadcast(ctx, 1, Intent(ctx, SvegliaReceiver::class.java).setAction(SCATTA),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        Prefs(ctx).programmato = 0
+        val pi = PendingIntent.getBroadcast(ctx, 1, Intent(ctx, SvegliaReceiver::class.java).setAction(SCATTA),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        alarm.cancel(pi)
+        val prefs = Prefs(ctx)
+        val prossima = alarm.nextAlarmClock?.triggerTime
+        if (!prefs.sveglia || prossima == null || prossima <= System.currentTimeMillis()) { prefs.programmato = 0; return }
+        if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
+        else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
+        prefs.programmato = prossima
     }
 
-    fun haAccessoNotifiche(ctx: Context) =
-        androidx_enabled(ctx)
-
-    private fun androidx_enabled(ctx: Context): Boolean {
-        val s = android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
-        return s.split(":").any { it.startsWith(ctx.packageName + "/") }
+    /** Al controllo: è la sveglia vera o solo l'avviso un'ora prima? */
+    fun alControllo(ctx: Context) {
+        val ora = System.currentTimeMillis()
+        val dopo = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+        // se adesso Android indica una sveglia entro poco più di un'ora, quello appena scattato era l'avviso
+        if (dopo != null && dopo - ora > 2 * 60_000L && dopo - ora <= 62 * 60_000L) {
+            Prefs(ctx).ultimaSveglia = ora() + " · avviso ignorato, aspetto la sveglia delle " +
+                java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN).format(dopo)
+            programma(ctx); return
+        }
+        if (Prefs(ctx).sveglia) suoneriaAlMassimo(ctx)
+        Prefs(ctx).ultimaSveglia = ora() + " · sveglia: intervento fatto"
+        programma(ctx)
     }
 
     fun ora(t: Long = System.currentTimeMillis()): String =

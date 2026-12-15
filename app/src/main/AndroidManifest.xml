@@ -35,17 +35,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- Riconosce la notifica della sveglia che suona -->
-        <service
-            android:name=".NotificheSveglia"
-            android:exported="true"
-            android:label="Automazioni – sveglia"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
         <!-- Bluetooth: collegamento di un dispositivo -->
         <receiver android:name=".BluetoothReceiver" android:exported="true">
             <intent-filter>

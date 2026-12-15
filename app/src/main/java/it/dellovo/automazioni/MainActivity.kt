@@ -72,9 +72,9 @@ class MainActivity : Activity() {
 
         // ---- Permessi
         col.addView(testo("Permessi", 18f, true).apply { setPadding(0, dp(16), 0, dp(4)) })
-        permesso(col, "Accesso alle notifiche", Azioni.haAccessoNotifiche(this),
-            "Serve per accorgersi di quando suona la sveglia dell'Orologio. Le altre notifiche vengono ignorate.") {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        if (Build.VERSION.SDK_INT >= 31) permesso(col, "Sveglie e promemoria", Azioni.puoSveglieEsatte(this),
+            "Serve per intervenire esattamente all'ora della sveglia.") {
+            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
         }
         permesso(col, "Accesso a Non disturbare", Azioni.haNonDisturbare(this),
             "Serve per togliere il silenzioso e la modalità Non disturbare quando suona la sveglia.") {
@@ -122,12 +122,14 @@ class MainActivity : Activity() {
                 setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
             })
         }
+        val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
         col.addView(testo(when {
             !prefs.sveglia -> "Disattivata"
-            !Azioni.haAccessoNotifiche(this) -> "Dai l'accesso alle notifiche qui sopra: serve per sapere quando suona la sveglia."
-            else -> "Interverrò appena suona la sveglia dell'Orologio." +
-                if (prefs.ultimaSveglia.isNotEmpty()) "\nUltima sveglia vista: ${prefs.ultimaSveglia}" else ""
-        }, 14f, alpha = 0.8f))
+            prossima == null -> "Nessuna sveglia impostata nel telefono"
+            prossima - System.currentTimeMillis() > 62 * 60_000L ->
+                "Prossimo controllo: ${Azioni.ora(prossima)}. Se è l'avviso \"sveglia imminente\" di Xiaomi (un'ora prima), lo riconosco e intervengo all'ora vera della sveglia."
+            else -> "Prossima sveglia: ${Azioni.ora(prossima)} – interverrò a quell'ora"
+        } + (if (prefs.ultimaSveglia.isNotEmpty()) "\nUltimo controllo: ${prefs.ultimaSveglia}" else ""), 14f, alpha = 0.8f))
         col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
 
         // ---- Regola auto

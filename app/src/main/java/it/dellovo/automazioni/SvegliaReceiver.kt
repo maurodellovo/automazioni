@@ -7,6 +7,6 @@ import android.content.Intent
 /** Quando suona la sveglia: suoneria al massimo. Negli altri casi riprogramma sulla prossima sveglia. */
 class SvegliaReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-                Azioni.programma(ctx)
+                if (intent.action == Azioni.SCATTA) Azioni.alControllo(ctx) else Azioni.programma(ctx)
     }
 }
