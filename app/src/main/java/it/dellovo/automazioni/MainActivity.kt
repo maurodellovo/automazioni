@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
         }
         if (Build.VERSION.SDK_INT >= 31) permesso(col, "Dispositivi nelle vicinanze (Bluetooth)", btOk(),
-            "Serve per riconoscere quando si collega l'auto.") {
+            "Serve per riconoscere quando si collega l'auto e per accendere il Bluetooth alla sveglia.") {
             requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
         }
         permesso(col, "Modifica impostazioni di sistema", Azioni.puoScrivereImpostazioni(this),
@@ -116,6 +116,10 @@ class MainActivity : Activity() {
             col.addView(CheckBox(this).apply {
                 text = "Vibrazione insieme alla suoneria"; isChecked = prefs.svVibrazione
                 setOnCheckedChangeListener { _, v -> prefs.svVibrazione = v }
+            })
+            col.addView(CheckBox(this).apply {
+                text = "Accendi il Bluetooth"; isChecked = prefs.svBluetooth
+                setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
             })
         }
         val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime

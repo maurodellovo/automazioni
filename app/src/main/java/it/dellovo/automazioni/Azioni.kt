@@ -21,6 +21,9 @@ class Prefs(ctx: Context) {
     var svVibrazione: Boolean
         get() = p.getBoolean("svVibrazione", true)
         set(v) = p.edit().putBoolean("svVibrazione", v).apply()
+    var svBluetooth: Boolean
+        get() = p.getBoolean("svBluetooth", true)
+        set(v) = p.edit().putBoolean("svBluetooth", v).apply()
     var auto: Boolean
         get() = p.getBoolean("auto", true)
         set(v) = p.edit().putBoolean("auto", v).apply()
@@ -66,6 +69,7 @@ object Azioni {
             "Serve l'accesso a \"Non disturbare\" per togliere il silenzioso"
         }
         if (prefs.svVibrazione) esiti += vibrazioneSuoneria(ctx)
+        if (prefs.svBluetooth) esiti += accendiBluetooth(ctx)
         if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
         return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · " + it }
     }
@@ -81,6 +85,18 @@ object Azioni {
                 "vibrazione attiva" else "vibrazione: il telefono non ha accettato la modifica"
         } catch (e: Exception) {
             Log.w(TAG, e); "vibrazione: questo telefono non permette di cambiarla da un'app"
+        }
+    }
+
+    /** Accende il Bluetooth (possibile perché l'app dichiara targetSdk 32: dal 33 Android lo vieta alle app). */
+    @Suppress("DEPRECATION")
+    fun accendiBluetooth(ctx: Context): String {
+        val ad = ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return "Bluetooth non presente"
+        return try {
+            if (ad.isEnabled) "Bluetooth già acceso"
+            else if (ad.enable()) "Bluetooth acceso" else "il telefono non ha permesso di accendere il Bluetooth"
+        } catch (e: SecurityException) {
+            Log.w(TAG, e); "Bluetooth: manca il permesso \"Dispositivi nelle vicinanze\""
         }
     }
 

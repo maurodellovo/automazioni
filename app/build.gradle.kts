@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "it.dellovo.automazioni"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 32 // 32: permette di accendere il Bluetooth da app (vietato dal 33)
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
