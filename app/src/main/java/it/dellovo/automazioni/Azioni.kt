@@ -27,6 +27,13 @@ class Prefs(ctx: Context) {
     var waAttivo: Boolean
         get() = p.getBoolean("waAttivo", false)
         set(v) = p.edit().putBoolean("waAttivo", v).apply()
+    var waNome: String
+        get() = p.getString("waNome", "") ?: ""
+        set(v) = p.edit().putString("waNome", v).apply()
+    /** Il messaggio si prepara solo se la sveglia suona prima di quest'ora (sveglia del mattino). */
+    var waEntroOra: Int
+        get() = p.getInt("waEntroOra", 10)
+        set(v) = p.edit().putInt("waEntroOra", v).apply()
     var waNumero: String
         get() = p.getString("waNumero", "") ?: ""
         set(v) = p.edit().putString("waNumero", v).apply()
@@ -169,8 +176,10 @@ object Azioni {
         if (prefs.sveglia) suoneriaAlMassimo(ctx)
         prefs.ultimaSveglia = ora() + " · sveglia: intervento fatto"
         // messaggio WhatsApp al primo sblocco, nei giorni scelti
-        val oggi = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK).toString()
-        if (prefs.sveglia && prefs.waAttivo && oggi in prefs.waGiorni) {
+        val adesso = java.util.Calendar.getInstance()
+        val oggi = adesso.get(java.util.Calendar.DAY_OF_WEEK).toString()
+        val mattino = adesso.get(java.util.Calendar.HOUR_OF_DAY) < prefs.waEntroOra
+        if (prefs.sveglia && prefs.waAttivo && oggi in prefs.waGiorni && mattino) {
             try { AttesaSblocco.avvia(ctx) } catch (e: Exception) { Log.w(TAG, e); AttesaSblocco.notificaMessaggio(ctx) }
         }
         programma(ctx)

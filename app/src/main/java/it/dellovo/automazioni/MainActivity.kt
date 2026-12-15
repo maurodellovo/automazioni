@@ -203,10 +203,21 @@ class MainActivity : Activity() {
     /** Impostazioni del messaggio WhatsApp: contatto, testo, giorni, prove. */
     private fun whatsapp(col: LinearLayout) {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(32), 0, 0, dp(8)) }
-        box.addView(testo("Numero del contatto (con prefisso, es. +39 333 1234567). Vuoto = scegli tu a chi mandarlo.", 13f, alpha = 0.8f))
-        box.addView(campo(prefs.waNumero, "+39 …", InputType.TYPE_CLASS_PHONE) { prefs.waNumero = it })
+        box.addView(testo("Contatto", 13f, alpha = 0.8f))
+        box.addView(testo(if (prefs.waNumero.isBlank()) "Nessuno: WhatsApp ti farà scegliere a chi mandarlo"
+            else (if (prefs.waNome.isNotBlank()) "${prefs.waNome} · " else "") + prefs.waNumero, 15f, true))
+        val riga = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        riga.addView(bottone("Scegli dalla rubrica") {
+            try {
+                startActivityForResult(Intent(Intent.ACTION_PICK).setType(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE), 77)
+            } catch (e: Exception) { Toast.makeText(this, "Rubrica non disponibile", Toast.LENGTH_LONG).show() }
+        })
+        if (prefs.waNumero.isNotBlank()) riga.addView(bottone("Togli") { prefs.waNumero = ""; prefs.waNome = ""; disegna() })
+        box.addView(riga)
         box.addView(testo("Messaggio (anche con emoji)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.waTesto, "Buongiorno 😘", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) { prefs.waTesto = it })
+        box.addView(testo("Solo per la sveglia del mattino: se suona prima delle ore", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.waEntroOra.toString(), "10", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 1..24 }?.let { prefs.waEntroOra = it } })
         box.addView(testo("Giorni", 13f, alpha = 0.8f))
         val giorni = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         // Calendar.DAY_OF_WEEK: 2 = lunedì … 7 = sabato, 1 = domenica
@@ -226,6 +237,22 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Ora blocca lo schermo e sbloccalo: deve aprirsi WhatsApp", Toast.LENGTH_LONG).show()
         })
         col.addView(box)
+    }
+
+    @Deprecated("API semplice e sufficiente qui")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != 77 || resultCode != RESULT_OK || uri == null) return
+        // la rubrica dà accesso solo al contatto scelto: non serve il permesso di leggere tutti i contatti
+        try {
+            contentResolver.query(uri, arrayOf(
+                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) { prefs.waNumero = c.getString(0) ?: ""; prefs.waNome = c.getString(1) ?: "" }
+            }
+        } catch (e: Exception) { Toast.makeText(this, "Non riesco a leggere il contatto", Toast.LENGTH_LONG).show() }
+        disegna()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
