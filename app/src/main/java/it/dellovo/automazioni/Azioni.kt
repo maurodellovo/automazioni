@@ -48,6 +48,7 @@ class Prefs(ctx: Context) {
 
 object Azioni {
     const val SCATTA = "it.dellovo.automazioni.SCATTA"
+    const val RICONTROLLA = "it.dellovo.automazioni.RICONTROLLA"
     private const val TAG = "Automazioni"
 
     fun haNonDisturbare(ctx: Context) =
@@ -133,9 +134,18 @@ object Azioni {
     }
 
     /** Al controllo: è la sveglia vera o solo l'avviso un'ora prima? */
-    fun alControllo(ctx: Context) {
+    fun alControllo(ctx: Context, ricontrollo: Boolean = false) {
         val ora = System.currentTimeMillis()
-        val dopo = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+        val alarm = ctx.getSystemService(AlarmManager::class.java)
+        val dopo = alarm.nextAlarmClock?.triggerTime
+        // l'Orologio potrebbe non aver ancora aggiornato la "prossima sveglia": si ricontrolla tra 90 secondi
+        if (dopo != null && kotlin.math.abs(dopo - ora) <= 2 * 60_000L && !ricontrollo) {
+            val pi = PendingIntent.getBroadcast(ctx, 2, Intent(ctx, SvegliaReceiver::class.java).setAction(RICONTROLLA),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ora + 90_000L, pi)
+            else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ora + 90_000L, pi)
+            return
+        }
         // se adesso Android indica una sveglia entro poco più di un'ora, quello appena scattato era l'avviso
         if (dopo != null && dopo - ora > 2 * 60_000L && dopo - ora <= 62 * 60_000L) {
             Prefs(ctx).ultimaSveglia = ora() + " · avviso ignorato, aspetto la sveglia delle " +
