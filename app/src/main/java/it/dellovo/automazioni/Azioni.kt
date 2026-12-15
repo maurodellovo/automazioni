@@ -35,6 +35,12 @@ class Prefs(ctx: Context) {
     var programmato: Long
         get() = p.getLong("programmato", 0)
         set(v) = p.edit().putLong("programmato", v).apply()
+    var ultimoScatto: Long
+        get() = p.getLong("ultimoScatto", 0)
+        set(v) = p.edit().putLong("ultimoScatto", v).apply()
+    var ultimaSveglia: String
+        get() = p.getString("ultimaSveglia", "") ?: ""
+        set(v) = p.edit().putString("ultimaSveglia", v).apply()
     var ultimo: String
         get() = p.getString("ultimo", "") ?: ""
         set(v) = p.edit().putString("ultimo", v).apply()
@@ -108,20 +114,20 @@ object Azioni {
             .also { Prefs(ctx).ultimo = ora() + " · " + it }
     }
 
-    /** Programma l'intervento all'orario della prossima sveglia del telefono (qualsiasi app sveglia). */
+    /** Vecchio metodo (orario della prossima sveglia): Xiaomi lo comunica in anticipo, quindi non si usa più. */
     fun programma(ctx: Context) {
         val alarm = ctx.getSystemService(AlarmManager::class.java)
-        val pi = PendingIntent.getBroadcast(ctx, 1, Intent(ctx, SvegliaReceiver::class.java).setAction(SCATTA),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        alarm.cancel(pi)
-        val prefs = Prefs(ctx)
-        val prossima = alarm.nextAlarmClock?.triggerTime
-        if (!prefs.sveglia || prossima == null || prossima <= System.currentTimeMillis()) {
-            prefs.programmato = 0; return
-        }
-        if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
-        else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
-        prefs.programmato = prossima
+        alarm.cancel(PendingIntent.getBroadcast(ctx, 1, Intent(ctx, SvegliaReceiver::class.java).setAction(SCATTA),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        Prefs(ctx).programmato = 0
+    }
+
+    fun haAccessoNotifiche(ctx: Context) =
+        androidx_enabled(ctx)
+
+    private fun androidx_enabled(ctx: Context): Boolean {
+        val s = android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
+        return s.split(":").any { it.startsWith(ctx.packageName + "/") }
     }
 
     fun ora(t: Long = System.currentTimeMillis()): String =

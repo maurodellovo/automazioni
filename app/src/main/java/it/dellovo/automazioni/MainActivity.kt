@@ -72,13 +72,13 @@ class MainActivity : Activity() {
 
         // ---- Permessi
         col.addView(testo("Permessi", 18f, true).apply { setPadding(0, dp(16), 0, dp(4)) })
+        permesso(col, "Accesso alle notifiche", Azioni.haAccessoNotifiche(this),
+            "Serve per accorgersi di quando suona la sveglia dell'Orologio. Le altre notifiche vengono ignorate.") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
         permesso(col, "Accesso a Non disturbare", Azioni.haNonDisturbare(this),
             "Serve per togliere il silenzioso e la modalità Non disturbare quando suona la sveglia.") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-        }
-        if (Build.VERSION.SDK_INT >= 31) permesso(col, "Sveglie e promemoria", Azioni.puoSveglieEsatte(this),
-            "Serve per intervenire esattamente all'ora della sveglia.") {
-            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
         }
         if (Build.VERSION.SDK_INT >= 31) permesso(col, "Dispositivi nelle vicinanze (Bluetooth)", btOk(),
             "Serve per riconoscere quando si collega l'auto e per accendere il Bluetooth alla sveglia.") {
@@ -122,17 +122,11 @@ class MainActivity : Activity() {
                 setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
             })
         }
-        val info = getSystemService(AlarmManager::class.java).nextAlarmClock
-        val prossima = info?.triggerTime
-        // quale app ha impostato la "prossima sveglia" che vede Android (utile se l'orario non torna)
-        val daApp = info?.showIntent?.creatorPackage?.let { pkg ->
-            try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
-        }
         col.addView(testo(when {
             !prefs.sveglia -> "Disattivata"
-            prossima == null -> "Nessuna sveglia impostata nel telefono"
-            else -> "Prossima sveglia: ${Azioni.ora(prossima)}${if (daApp != null) " (impostata da: $daApp)" else ""} – interverrò a quell'ora" +
-                if (!Azioni.puoSveglieEsatte(this)) " (senza il permesso \"Sveglie e promemoria\" potrei tardare qualche minuto)" else ""
+            !Azioni.haAccessoNotifiche(this) -> "Dai l'accesso alle notifiche qui sopra: serve per sapere quando suona la sveglia."
+            else -> "Interverrò appena suona la sveglia dell'Orologio." +
+                if (prefs.ultimaSveglia.isNotEmpty()) "\nUltima sveglia vista: ${prefs.ultimaSveglia}" else ""
         }, 14f, alpha = 0.8f))
         col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
 
