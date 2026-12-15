@@ -18,6 +18,10 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
+import android.text.InputType
+import android.text.TextWatcher
+import android.text.Editable
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -32,6 +36,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        AttesaSblocco.creaCanali(this) // così Android chiede subito il permesso per le notifiche
     }
 
     override fun onResume() {
@@ -88,12 +93,27 @@ class MainActivity : Activity() {
             "Serve per attivare la vibrazione insieme alla suoneria.") {
             startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         }
+        if (prefs.waAttivo) permesso(col, "Mostra sopra altre app", Settings.canDrawOverlays(this),
+            "Serve per aprire WhatsApp da solo al primo sblocco dopo la sveglia.") {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
         permesso(col, "Batteria senza restrizioni", batteriaOk(),
             "Evita che il telefono blocchi l'app quando è in background.") {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
         }
         if (Build.MANUFACTURER.equals("Xiaomi", true) || Build.MANUFACTURER.equals("Redmi", true) || Build.MANUFACTURER.equals("POCO", true)) {
             col.addView(testo("Xiaomi: attiva anche \"Avvio automatico\" per questa app, altrimenti dopo un riavvio non funziona.", 13f, alpha = 0.8f))
+            if (prefs.waAttivo) {
+                col.addView(testo("Xiaomi: per aprire WhatsApp allo sblocco, in \"Altre autorizzazioni\" attiva \"Apri nuove finestre in esecuzione in background\" e \"Mostra sulla schermata di blocco\".", 13f, alpha = 0.8f))
+                col.addView(bottone("Apri Altre autorizzazioni") {
+                    val miui = Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                        .putExtra("extra_pkgname", packageName)
+                    try { startActivity(miui) } catch (e: Exception) {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                    }
+                })
+            }
             col.addView(bottone("Apri Avvio automatico") {
                 val miui = Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
                 try { startActivity(miui) } catch (e: Exception) {
@@ -121,6 +141,11 @@ class MainActivity : Activity() {
                 text = "Accendi il Bluetooth"; isChecked = prefs.svBluetooth
                 setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
             })
+            col.addView(CheckBox(this).apply {
+                text = "Al primo sblocco apri WhatsApp con un messaggio"; isChecked = prefs.waAttivo
+                setOnCheckedChangeListener { _, v -> prefs.waAttivo = v; disegna() }
+            })
+            if (prefs.waAttivo) whatsapp(col)
         }
         val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
         col.addView(testo(when {
@@ -164,6 +189,43 @@ class MainActivity : Activity() {
         }
 
         setContentView(ScrollView(this).apply { addView(col) })
+    }
+
+    private fun campo(valore: String, suggerimento: String, tipo: Int, salva: (String) -> Unit) = EditText(this).apply {
+        setText(valore); hint = suggerimento; inputType = tipo
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(e: Editable?) { salva(e?.toString() ?: "") }
+        })
+    }
+
+    /** Impostazioni del messaggio WhatsApp: contatto, testo, giorni, prove. */
+    private fun whatsapp(col: LinearLayout) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(32), 0, 0, dp(8)) }
+        box.addView(testo("Numero del contatto (con prefisso, es. +39 333 1234567). Vuoto = scegli tu a chi mandarlo.", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.waNumero, "+39 …", InputType.TYPE_CLASS_PHONE) { prefs.waNumero = it })
+        box.addView(testo("Messaggio (anche con emoji)", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.waTesto, "Buongiorno 😘", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) { prefs.waTesto = it })
+        box.addView(testo("Giorni", 13f, alpha = 0.8f))
+        val giorni = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Calendar.DAY_OF_WEEK: 2 = lunedì … 7 = sabato, 1 = domenica
+        listOf(2 to "L", 3 to "M", 4 to "M", 5 to "G", 6 to "V", 7 to "S", 1 to "D").forEach { (n, l) ->
+            giorni.addView(CheckBox(this).apply {
+                text = l; isChecked = n.toString() in prefs.waGiorni
+                setOnCheckedChangeListener { _, v -> prefs.waGiorni = if (v) prefs.waGiorni + n.toString() else prefs.waGiorni - n.toString() }
+            })
+        }
+        box.addView(giorni)
+        box.addView(testo("Dopo la sveglia una piccola notifica silenziosa resta finché non sblocchi (al massimo 2 ore). Il messaggio lo invii tu premendo Invia.", 12f, alpha = 0.7f))
+        box.addView(bottone("Prova: apri il messaggio ora") {
+            try { startActivity(AttesaSblocco.intentWhatsApp(this)) } catch (e: Exception) { Toast.makeText(this, "WhatsApp non trovato", Toast.LENGTH_LONG).show() }
+        })
+        box.addView(bottone("Prova: blocca e sblocca il telefono") {
+            AttesaSblocco.avvia(this)
+            Toast.makeText(this, "Ora blocca lo schermo e sbloccalo: deve aprirsi WhatsApp", Toast.LENGTH_LONG).show()
+        })
+        col.addView(box)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

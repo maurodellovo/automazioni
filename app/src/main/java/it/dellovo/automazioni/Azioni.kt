@@ -24,6 +24,19 @@ class Prefs(ctx: Context) {
     var svBluetooth: Boolean
         get() = p.getBoolean("svBluetooth", true)
         set(v) = p.edit().putBoolean("svBluetooth", v).apply()
+    var waAttivo: Boolean
+        get() = p.getBoolean("waAttivo", false)
+        set(v) = p.edit().putBoolean("waAttivo", v).apply()
+    var waNumero: String
+        get() = p.getString("waNumero", "") ?: ""
+        set(v) = p.edit().putString("waNumero", v).apply()
+    var waTesto: String
+        get() = p.getString("waTesto", "Buongiorno 😘") ?: ""
+        set(v) = p.edit().putString("waTesto", v).apply()
+    /** Giorni della settimana (Calendar.DAY_OF_WEEK: 1 = domenica … 7 = sabato). */
+    var waGiorni: Set<String>
+        get() = p.getStringSet("waGiorni", (1..7).map { it.toString() }.toSet()) ?: emptySet()
+        set(v) = p.edit().putStringSet("waGiorni", v).apply()
     var auto: Boolean
         get() = p.getBoolean("auto", true)
         set(v) = p.edit().putBoolean("auto", v).apply()
@@ -152,8 +165,14 @@ object Azioni {
                 java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN).format(dopo)
             programma(ctx); return
         }
-        if (Prefs(ctx).sveglia) suoneriaAlMassimo(ctx)
-        Prefs(ctx).ultimaSveglia = ora() + " · sveglia: intervento fatto"
+        val prefs = Prefs(ctx)
+        if (prefs.sveglia) suoneriaAlMassimo(ctx)
+        prefs.ultimaSveglia = ora() + " · sveglia: intervento fatto"
+        // messaggio WhatsApp al primo sblocco, nei giorni scelti
+        val oggi = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK).toString()
+        if (prefs.sveglia && prefs.waAttivo && oggi in prefs.waGiorni) {
+            try { AttesaSblocco.avvia(ctx) } catch (e: Exception) { Log.w(TAG, e); AttesaSblocco.notificaMessaggio(ctx) }
+        }
         programma(ctx)
     }
 
