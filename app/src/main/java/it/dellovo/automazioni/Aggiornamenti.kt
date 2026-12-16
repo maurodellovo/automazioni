@@ -23,54 +23,72 @@ object Aggiornamenti {
     const val ORARIO = "it.dellovo.automazioni.AGGIORNA_ORARIO"
     const val ORA = "it.dellovo.automazioni.AGGIORNA_ORA"
 
-    /** Ogni giorno alle 8, 11, 15, 18, 20: Juniores (comunicati e provvisori) e Femminile. */
-    private val ORE_CALCIO = listOf(8 to 0, 11 to 0, 15 to 0, 18 to 0, 20 to 0)
-    private val CALCIO = listOf(
-        "calcio-cinema" to "juniores-comunicati.yml",
-        "calcio-cinema" to "juniores-provvisori.yml",
-        "femminile" to "aggiorna.yml",
+    /** Le app, con i workflow da avviare e gli orari predefiniti. */
+    data class App(val id: String, val nome: String, val workflow: List<Pair<String, String>>, val orariBase: String, val giorniBase: Set<Int>)
+    val APP = listOf(
+        App("juniores", "Juniores", listOf("calcio-cinema" to "juniores-comunicati.yml", "calcio-cinema" to "juniores-provvisori.yml"),
+            "8:00,11:00,15:00,18:00,20:00", (1..7).toSet()),
+        App("femminile", "Femminile", listOf("femminile" to "aggiorna.yml"), "8:00,11:00,15:00,18:00,20:00", (1..7).toSet()),
+        App("film", "Film", listOf("calcio-cinema" to "uscite-cinema-dvd.yml"), "20:37", setOf(Calendar.TUESDAY)),
     )
-    /** Il martedì alle 20:37: Film. */
-    private val FILM = listOf("calcio-cinema" to "uscite-cinema-dvd.yml")
 
-    /** Prossimo orario (ms) e cosa avviare. */
-    private fun prossimo(dopo: Long): Pair<Long, Boolean> {
-        var migliore = Long.MAX_VALUE; var film = false
-        for (giorno in 0..7) {
-            for ((h, m) in ORE_CALCIO + listOf(20 to 37)) {
+    /** Orari dell'app in minuti dalla mezzanotte, ordinati. */
+    fun orari(ctx: Context, a: App): List<Int> =
+        Prefs(ctx).leggi("orari_" + a.id, a.orariBase).split(",").mapNotNull { t ->
+            val p = t.trim().split(":"); val h = p.getOrNull(0)?.toIntOrNull(); val m = p.getOrNull(1)?.toIntOrNull() ?: 0
+            if (h != null && h in 0..23 && m in 0..59) h * 60 + m else null
+        }.distinct().sorted()
+
+    fun salvaOrari(ctx: Context, a: App, minuti: List<Int>) =
+        Prefs(ctx).scrivi("orari_" + a.id, minuti.distinct().sorted().joinToString(",") { "%d:%02d".format(it / 60, it % 60) })
+
+    /** Giorni (Calendar.DAY_OF_WEEK: 1 = domenica … 7 = sabato). */
+    fun giorni(ctx: Context, a: App): Set<Int> =
+        Prefs(ctx).leggi("giorni_" + a.id, a.giorniBase.joinToString(",")).split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+
+    fun salvaGiorni(ctx: Context, a: App, g: Set<Int>) = Prefs(ctx).scrivi("giorni_" + a.id, g.sorted().joinToString(","))
+
+    fun fmt(min: Int) = "%d:%02d".format(min / 60, min % 60)
+
+    /** Prossimo orario (ms) e le app da aggiornare in quel momento. */
+    private fun prossimo(ctx: Context, dopo: Long): Pair<Long, List<App>> {
+        var migliore = Long.MAX_VALUE; var quali = mutableListOf<App>()
+        for (a in APP) {
+            val gg = giorni(ctx, a)
+            for (giorno in 0..7) for (min in orari(ctx, a)) {
                 val c = Calendar.getInstance().apply {
                     timeInMillis = dopo; add(Calendar.DAY_OF_YEAR, giorno)
-                    set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                    set(Calendar.HOUR_OF_DAY, min / 60); set(Calendar.MINUTE, min % 60); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
                 }
-                val eFilm = h == 20 && m == 37
-                if (eFilm && c.get(Calendar.DAY_OF_WEEK) != Calendar.TUESDAY) continue
-                if (c.timeInMillis > dopo && c.timeInMillis < migliore) { migliore = c.timeInMillis; film = eFilm }
+                if (c.get(Calendar.DAY_OF_WEEK) !in gg || c.timeInMillis <= dopo) continue
+                when {
+                    c.timeInMillis < migliore -> { migliore = c.timeInMillis; quali = mutableListOf(a) }
+                    c.timeInMillis == migliore && a !in quali -> quali += a
+                }
             }
         }
-        return migliore to film
+        return migliore to quali
     }
 
     fun programma(ctx: Context) {
         val prefs = Prefs(ctx)
         val alarm = ctx.getSystemService(AlarmManager::class.java)
-        val pi = PendingIntent.getBroadcast(ctx, 3, Intent(ctx, AggiornaReceiver::class.java).setAction(ORARIO),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        alarm.cancel(pi)
+        val base = Intent(ctx, AggiornaReceiver::class.java).setAction(ORARIO)
+        alarm.cancel(PendingIntent.getBroadcast(ctx, 3, base, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         if (!prefs.aggAttivo || prefs.ghToken.isBlank()) { prefs.aggProssimo = 0; return }
-        val (t, _) = prossimo(System.currentTimeMillis())
+        val (t, quali) = prossimo(ctx, System.currentTimeMillis())
+        if (t == Long.MAX_VALUE) { prefs.aggProssimo = 0; return }
         prefs.aggProssimo = t
+        prefs.aggProssimeApp = quali.joinToString(", ") { it.nome }
+        val pi = PendingIntent.getBroadcast(ctx, 3, base.putExtra("app", quali.map { it.id }.toTypedArray()),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         if (Azioni.puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
         else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
     }
 
-    /** Quale gruppo avviare all'orario appena scattato (tolleranza di qualche minuto). */
-    fun cosaOra(): List<Pair<String, String>> {
-        val c = Calendar.getInstance()
-        val film = c.get(Calendar.DAY_OF_WEEK) == Calendar.TUESDAY && c.get(Calendar.HOUR_OF_DAY) == 20 && c.get(Calendar.MINUTE) in 30..59
-        return if (film) FILM else CALCIO
-    }
-
-    fun tutti() = CALCIO + FILM
+    /** Workflow delle app indicate (tutte se null). */
+    fun workflow(ids: Array<String>?): List<Pair<String, String>> =
+        APP.filter { ids == null || it.id in ids }.flatMap { it.workflow }
 
     /** Chiama GitHub (in un thread). Restituisce il riepilogo. */
     fun avvia(ctx: Context, lista: List<Pair<String, String>>): String {
@@ -109,7 +127,7 @@ class AggiornaReceiver : BroadcastReceiver() {
         val manuale = intent.action == Aggiornamenti.ORA
         Thread {
             try {
-                val lista = if (manuale) Aggiornamenti.tutti() else Aggiornamenti.cosaOra()
+                val lista = Aggiornamenti.workflow(if (manuale) null else intent.getStringArrayExtra("app") ?: arrayOf())
                 val esito = Aggiornamenti.avvia(ctx, lista)
                 if (manuale) android.os.Handler(android.os.Looper.getMainLooper()).post {
                     Toast.makeText(ctx, esito, Toast.LENGTH_LONG).show()

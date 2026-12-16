@@ -57,6 +57,11 @@ class Prefs(ctx: Context) {
     var aggProssimo: Long
         get() = p.getLong("aggProssimo", 0)
         set(v) = p.edit().putLong("aggProssimo", v).apply()
+    var aggProssimeApp: String
+        get() = p.getString("aggProssimeApp", "") ?: ""
+        set(v) = p.edit().putString("aggProssimeApp", v).apply()
+    fun leggi(chiave: String, base: String) = p.getString(chiave, base) ?: base
+    fun scrivi(chiave: String, v: String) = p.edit().putString(chiave, v).apply()
     var aggUltimo: String
         get() = p.getString("aggUltimo", "") ?: ""
         set(v) = p.edit().putString("aggUltimo", v).apply()

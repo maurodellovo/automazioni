@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private fun batteriaOk() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
 
     private var pagina = "home"
+    private var paginaMostrata = ""
+    private var scroller: ScrollView? = null
 
     override fun onBackPressed() {
         if (pagina != "home") { pagina = "home"; disegna() } else @Suppress("DEPRECATION") super.onBackPressed()
@@ -213,14 +215,15 @@ class MainActivity : Activity() {
                 text = "Avvia gli aggiornamenti su GitHub"; isChecked = prefs.aggAttivo; setTypeface(typeface, Typeface.BOLD)
                 setOnCheckedChangeListener { _, v -> prefs.aggAttivo = v; Aggiornamenti.programma(this@MainActivity); disegna() }
             })
-            col.addView(testo("Ogni giorno alle 8, 11, 15, 18 e 20 (Juniores e Femminile) e il martedì alle 20:37 (Film). " +
-                "Il widget 🔄 Aggiorna li avvia subito tutti. Serve il telefono acceso e connesso.", 13f, alpha = 0.7f))
+            col.addView(testo("Scegli per ogni app orari e giorni. Il widget 🔄 Aggiorna le avvia subito tutte. " +
+                "Serve il telefono acceso e connesso.", 13f, alpha = 0.7f))
+            for (app in Aggiornamenti.APP) orariApp(col, app)
             col.addView(testo("Token GitHub (resta solo su questo telefono)", 13f, alpha = 0.8f))
             col.addView(campo(prefs.ghToken, "github_pat_…", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) {
                 prefs.ghToken = it.trim(); Aggiornamenti.programma(this)
             })
             if (prefs.aggAttivo && prefs.ghToken.isNotBlank() && prefs.aggProssimo > 0)
-                col.addView(testo("Prossimo avvio: " + Azioni.ora(prefs.aggProssimo), 14f, alpha = 0.8f))
+                col.addView(testo("Prossimo avvio: " + Azioni.ora(prefs.aggProssimo) + " (" + prefs.aggProssimeApp + ")", 14f, alpha = 0.8f))
             col.addView(bottone("Aggiorna ora") {
                 sendBroadcast(Intent(this, AggiornaReceiver::class.java).setAction(Aggiornamenti.ORA))
                 Toast.makeText(this, "Avvio in corso…", Toast.LENGTH_SHORT).show()
@@ -327,7 +330,68 @@ class MainActivity : Activity() {
 
         }
         }
-        setContentView(ScrollView(this).apply { addView(col); isFillViewport = true; setBackgroundColor(0xFF111111.toInt()) })
+        // stessa pagina: resta allo stesso punto dello scorrimento
+        val y = if (pagina == paginaMostrata) scroller?.scrollY ?: 0 else 0
+        paginaMostrata = pagina
+        scroller = ScrollView(this).apply { addView(col); isFillViewport = true; setBackgroundColor(0xFF111111.toInt()) }
+        setContentView(scroller)
+        scroller?.post { scroller?.scrollTo(0, y) }
+    }
+
+    /** Riquadro di un'app: orari (tocco per togliere, + per aggiungere) e giorni della settimana. */
+    private fun orariApp(col: LinearLayout, app: Aggiornamenti.App) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12)); background = scheda()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        }
+        box.addView(testo(app.nome, 17f, true).apply { setTextColor(ORO) })
+        val ore = Aggiornamenti.orari(this, app)
+        val righe = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var r: LinearLayout? = null
+        (ore.map { it } + listOf(-1)).forEachIndexed { i, m ->
+            if (i % 3 == 0) { r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; righe.addView(r) }
+            val b = Button(this).apply {
+                isAllCaps = false; textSize = 15f
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+                if (m >= 0) {
+                    text = Aggiornamenti.fmt(m) + "  ✕"
+                    setOnClickListener {
+                        Aggiornamenti.salvaOrari(this@MainActivity, app, ore - m); Aggiornamenti.programma(this@MainActivity); disegna()
+                    }
+                } else {
+                    text = "+ Orario"; setTextColor(ORO)
+                    setOnClickListener {
+                        android.app.TimePickerDialog(this@MainActivity, { _, h, mm ->
+                            Aggiornamenti.salvaOrari(this@MainActivity, app, ore + (h * 60 + mm)); Aggiornamenti.programma(this@MainActivity); disegna()
+                        }, 8, 0, true).show()
+                    }
+                }
+            }
+            r!!.addView(b)
+        }
+        // completa l'ultima riga per tenere le colonne allineate
+        val resto = (ore.size + 1) % 3
+        if (resto != 0) repeat(3 - resto) { r!!.addView(android.view.View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
+        box.addView(righe)
+        if (ore.isEmpty()) box.addView(testo("Nessun orario: non si aggiorna da sola", 13f, alpha = 0.7f))
+        val gg = Aggiornamenti.giorni(this, app)
+        val nomi = listOf(2 to "L", 3 to "M", 4 to "M", 5 to "G", 6 to "V", 7 to "S", 1 to "D")
+        val giorniRiga = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+        for ((g, n) in nomi) giorniRiga.addView(TextView(this).apply {
+            text = n; textSize = 15f; gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD)
+            val on = g in gg
+            setTextColor(if (on) 0xFF111111.toInt() else GRIGIO)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                if (on) setColor(ORO) else { setColor(0xFF2A2A2A.toInt()) }
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { setMargins(dp(2), 0, dp(2), 0) }
+            setOnClickListener {
+                Aggiornamenti.salvaGiorni(this@MainActivity, app, if (on) gg - g else gg + g); Aggiornamenti.programma(this@MainActivity); disegna()
+            }
+        })
+        box.addView(giorniRiga)
+        col.addView(box)
     }
 
     private fun campo(valore: String, suggerimento: String, tipo: Int, salva: (String) -> Unit) = EditText(this).apply {
