@@ -132,6 +132,36 @@ object Azioni {
         return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · Auto: " + it }
     }
 
+    /** Permesso "impostazioni protette" (dato una volta con pm grant): serve per accendere/spegnere la Posizione. */
+    fun haImpostazioniProtette(ctx: Context) =
+        ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun posizioneAccesa(ctx: Context) =
+        ctx.getSystemService(android.location.LocationManager::class.java).isLocationEnabled
+
+    /** Accende o spegne la Posizione (GPS). Restituisce il messaggio da mostrare. */
+    fun posizione(ctx: Context, accesa: Boolean): String {
+        if (!haImpostazioniProtette(ctx)) return "Posizione: manca il permesso \"impostazioni protette\""
+        if (posizioneAccesa(ctx) == accesa) return if (accesa) "Posizione già accesa" else "Posizione già spenta"
+        try {
+            // Android 10+: metodo di sistema, permesso con WRITE_SECURE_SETTINGS
+            val lm = ctx.getSystemService(android.location.LocationManager::class.java)
+            lm.javaClass.getMethod("setLocationEnabledForUser", Boolean::class.javaPrimitiveType, android.os.UserHandle::class.java)
+                .invoke(lm, accesa, android.os.Process.myUserHandle())
+        } catch (e: Exception) {
+            Log.w(TAG, e)
+            try {
+                @Suppress("DEPRECATION")
+                android.provider.Settings.Secure.putInt(ctx.contentResolver, android.provider.Settings.Secure.LOCATION_MODE,
+                    if (accesa) android.provider.Settings.Secure.LOCATION_MODE_HIGH_ACCURACY else android.provider.Settings.Secure.LOCATION_MODE_OFF)
+            } catch (e2: Exception) { Log.w(TAG, e2) }
+        }
+        return when {
+            posizioneAccesa(ctx) == accesa -> if (accesa) "Posizione accesa" else "Posizione spenta"
+            else -> "il telefono non ha permesso di ${if (accesa) "accendere" else "spegnere"} la Posizione"
+        }
+    }
+
     fun puoScrivereImpostazioni(ctx: Context) = android.provider.Settings.System.canWrite(ctx)
 
     /** Attiva "Vibra quando squilla" (suoneria e vibrazione insieme). Su alcuni telefoni Android non lo permette. */

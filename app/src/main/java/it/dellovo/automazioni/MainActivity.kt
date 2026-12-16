@@ -97,6 +97,13 @@ class MainActivity : Activity() {
             "Serve per aprire WhatsApp da solo al primo sblocco dopo la sveglia.") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
+        permesso(col, "Impostazioni protette (Posizione)", Azioni.haImpostazioniProtette(this),
+            "Serve per spegnere la Posizione con Notte e accenderla con il widget Casa. Si dà una volta da Shizuku/aShell o da PC con: " +
+            "pm grant it.dellovo.automazioni android.permission.WRITE_SECURE_SETTINGS") {
+            val cm = getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("comando", "pm grant it.dellovo.automazioni android.permission.WRITE_SECURE_SETTINGS"))
+            Toast.makeText(this, "Comando copiato: incollalo in aShell You", Toast.LENGTH_LONG).show()
+        }
         permesso(col, "Batteria senza restrizioni", batteriaOk(),
             "Evita che il telefono blocchi l'app quando è in background.") {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -124,7 +131,7 @@ class MainActivity : Activity() {
 
         // ---- Casa
         col.addView(testo("Widget Casa", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-        col.addView(testo("Un tocco sul widget 🏠 Casa avvia la navigazione in auto con Google Maps verso questo indirizzo " +
+        col.addView(testo("Un tocco sul widget 🏠 Casa accende la Posizione e avvia la navigazione in auto con Google Maps verso questo indirizzo " +
             "(tieni premuto sulla Home → Widget → Automazioni → Casa).", 13f, alpha = 0.7f))
         col.addView(campo(prefs.casa, "Via, numero, città", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or InputType.TYPE_TEXT_FLAG_CAP_WORDS) { prefs.casa = it })
         col.addView(bottone("Prova") { startActivity(Intent(this, VaiACasa::class.java)) })
@@ -132,7 +139,7 @@ class MainActivity : Activity() {
         // ---- Notte
         col.addView(testo("Notte", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
-            "Spegne anche il Bluetooth, che si riaccende quando Notte finisce (se era acceso). " +
+            "Spegne anche il Bluetooth, che si riaccende quando Notte finisce (se era acceso), e la Posizione, che resta spenta. " +
             "Si attiva e disattiva dal widget \"Notte\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
             "Si disattiva anche quando interviene l'automazione della sveglia o quando ti colleghi all'auto. Le chiamate WhatsApp restano mute, " +
             "a meno di aggiungere WhatsApp alle eccezioni di Non disturbare nelle impostazioni del telefono.", 13f, alpha = 0.7f))

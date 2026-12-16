@@ -54,8 +54,10 @@ object SoloChiamate {
                 NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             val bt = spegniBluetooth(ctx)
+            // la Posizione si spegne e nessuna automazione la riaccende
+            val pos = if (Azioni.haImpostazioniProtette(ctx)) " · " + Azioni.posizione(ctx, false) else ""
             aggiornaWidget(ctx)
-            "🌙 Notte: notifiche mute, le chiamate squillano · $bt".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+            "🌙 Notte: notifiche mute, le chiamate squillano · $bt$pos".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
         } catch (e: Exception) {
             Log.w(TAG, e); sp(ctx).edit().putBoolean("attiva", false).apply(); aggiornaWidget(ctx)
             "Non è stato possibile attivare Notte"

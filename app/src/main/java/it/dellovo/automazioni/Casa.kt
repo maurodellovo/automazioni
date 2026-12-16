@@ -11,7 +11,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import android.widget.Toast
 
-/** Widget 1×1 "Casa": un tocco avvia la navigazione in auto verso l'indirizzo di casa salvato nell'app. */
+/** Widget 1×1 "Casa": un tocco accende la Posizione (se c'è il permesso) e avvia la navigazione in auto verso casa. */
 class CasaWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, am: AppWidgetManager, ids: IntArray) {
         val v = RemoteViews(ctx.packageName, R.layout.widget_casa)
@@ -31,6 +31,7 @@ class VaiACasa : Activity() {
             Toast.makeText(this, "Scrivi l'indirizzo di casa nell'app Automazioni", Toast.LENGTH_LONG).show()
             startActivity(Intent(this, MainActivity::class.java))
         } else {
+            if (Azioni.haImpostazioniProtette(this) && !Azioni.posizioneAccesa(this)) Azioni.posizione(this, true)
             val q = Uri.encode(indirizzo)
             val maps = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q&mode=d"))
                 .setPackage("com.google.android.apps.maps")
