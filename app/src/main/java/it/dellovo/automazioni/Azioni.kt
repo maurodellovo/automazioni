@@ -47,6 +47,19 @@ class Prefs(ctx: Context) {
     var auto: Boolean
         get() = p.getBoolean("auto", true)
         set(v) = p.edit().putBoolean("auto", v).apply()
+    /** Aggiornamenti GitHub delle app calcio e film. */
+    var aggAttivo: Boolean
+        get() = p.getBoolean("aggAttivo", true)
+        set(v) = p.edit().putBoolean("aggAttivo", v).apply()
+    var ghToken: String
+        get() = p.getString("ghToken", "") ?: ""
+        set(v) = p.edit().putString("ghToken", v).apply()
+    var aggProssimo: Long
+        get() = p.getLong("aggProssimo", 0)
+        set(v) = p.edit().putLong("aggProssimo", v).apply()
+    var aggUltimo: String
+        get() = p.getString("aggUltimo", "") ?: ""
+        set(v) = p.edit().putString("aggUltimo", v).apply()
     /** Indirizzo di casa per il widget "Casa". */
     var casa: String
         get() = p.getString("casa", "") ?: ""

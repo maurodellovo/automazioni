@@ -41,7 +41,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        Azioni.programma(this)
+        Azioni.programma(this); Aggiornamenti.programma(this)
         disegna()
     }
 
@@ -128,6 +128,26 @@ class MainActivity : Activity() {
                 }
             })
         }
+
+        // ---- Aggiornamenti app
+        col.addView(testo("Aggiornamenti Juniores, Femminile e Film", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
+        col.addView(Switch(this).apply {
+            text = "Avvia gli aggiornamenti su GitHub"; isChecked = prefs.aggAttivo; setTypeface(typeface, Typeface.BOLD)
+            setOnCheckedChangeListener { _, v -> prefs.aggAttivo = v; Aggiornamenti.programma(this@MainActivity); disegna() }
+        })
+        col.addView(testo("Ogni giorno alle 8, 11, 15, 18 e 20 (Juniores e Femminile) e il martedì alle 20:37 (Film). " +
+            "Il widget 🔄 Aggiorna li avvia subito tutti. Serve il telefono acceso e connesso.", 13f, alpha = 0.7f))
+        col.addView(testo("Token GitHub (resta solo su questo telefono)", 13f, alpha = 0.8f))
+        col.addView(campo(prefs.ghToken, "github_pat_…", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) {
+            prefs.ghToken = it.trim(); Aggiornamenti.programma(this)
+        })
+        if (prefs.aggAttivo && prefs.ghToken.isNotBlank() && prefs.aggProssimo > 0)
+            col.addView(testo("Prossimo avvio: " + Azioni.ora(prefs.aggProssimo), 14f, alpha = 0.8f))
+        col.addView(bottone("Aggiorna ora") {
+            sendBroadcast(Intent(this, AggiornaReceiver::class.java).setAction(Aggiornamenti.ORA))
+            Toast.makeText(this, "Avvio in corso…", Toast.LENGTH_SHORT).show()
+        })
+        if (prefs.aggUltimo.isNotEmpty()) col.addView(testo("Ultimo: " + prefs.aggUltimo, 13f, alpha = 0.8f))
 
         // ---- Casa
         col.addView(testo("Widget Casa", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })

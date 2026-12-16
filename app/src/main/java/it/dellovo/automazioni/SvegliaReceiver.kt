@@ -36,7 +36,7 @@ class SvegliaReceiver : BroadcastReceiver() {
                 }
                 ascolta()
             }
-            else -> Azioni.programma(ctx)
+            else -> { Azioni.programma(ctx); Aggiornamenti.programma(ctx) }
         }
     }
 }

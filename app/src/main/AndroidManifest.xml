@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -81,5 +82,14 @@
         </receiver>
         <activity android:name=".VaiACasa" android:exported="false" android:excludeFromRecents="true"
             android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Aggiornamenti delle app su GitHub: orari fissi e widget "Aggiorna" -->
+        <receiver android:name=".AggiornaReceiver" android:exported="false" />
+        <receiver android:name=".AggiornaWidget" android:exported="false" android:label="Aggiorna">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_aggiorna_info" />
+        </receiver>
     </application>
 </manifest>
