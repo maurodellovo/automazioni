@@ -70,185 +70,264 @@ class MainActivity : Activity() {
 
     private fun batteriaOk() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
 
+    private var pagina = "home"
+
+    override fun onBackPressed() {
+        if (pagina != "home") { pagina = "home"; disegna() } else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    private val ORO = 0xFFD4AF37.toInt()
+    private val GRIGIO = 0xFF9E9E9E.toInt()
+
+    private fun scheda() = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF1C1C1C.toInt()); cornerRadius = dp(16).toFloat() }
+
+    /** Permessi che mancano (nome). */
+    private fun permessiMancanti(): List<String> {
+        val m = mutableListOf<String>()
+        if (!Azioni.puoSveglieEsatte(this)) m += "Sveglie e promemoria"
+        if (!Azioni.haNonDisturbare(this)) m += "Non disturbare"
+        if (!btOk()) m += "Bluetooth"
+        if (!Azioni.puoScrivereImpostazioni(this)) m += "Modifica impostazioni"
+        if (prefs.waAttivo && !Settings.canDrawOverlays(this)) m += "Mostra sopra altre app"
+        if (!batteriaOk()) m += "Batteria"
+        if (!Azioni.haImpostazioniProtette(this)) m += "Impostazioni protette"
+        return m
+    }
+
+    /** Riga della pagina principale: icona, nome, descrizione, stato, freccia. */
+    private fun riga(col: LinearLayout, icona: String, nome: String, desc: String, stato: String?, attiva: Boolean, apri: String) {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(14), dp(14)); background = scheda()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+            setOnClickListener { pagina = apri; disegna() }
+        }
+        r.addView(TextView(this).apply { text = icona; textSize = 24f; setPadding(0, 0, dp(14), 0) })
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        info.addView(TextView(this).apply { text = nome; textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFFFFFFFF.toInt()) })
+        info.addView(TextView(this).apply { text = desc; textSize = 14f; setTextColor(0xFFBDBDBD.toInt()) })
+        r.addView(info)
+        if (stato != null) r.addView(TextView(this).apply {
+            text = stato; textSize = 14f; setTypeface(typeface, Typeface.BOLD); setTextColor(if (attiva) ORO else GRIGIO); setPadding(dp(8), 0, dp(8), 0)
+        })
+        r.addView(TextView(this).apply { text = "›"; textSize = 26f; setTextColor(GRIGIO) })
+        col.addView(r)
+    }
+
+    private fun home(col: LinearLayout) {
+        col.addView(testo("Automazioni", 26f, true).apply { setTextColor(ORO); setPadding(0, 0, 0, dp(12)) })
+        val ult = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)); background = scheda()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) }
+        }
+        ult.addView(TextView(this).apply { text = "Ultimo intervento"; textSize = 13f; setTextColor(GRIGIO) })
+        ult.addView(TextView(this).apply { text = prefs.ultimo.ifEmpty { "Nessuno ancora" }; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
+        col.addView(ult)
+        val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+        riga(col, "⏰", "Sveglia", when { !prefs.sveglia -> "Spenta"; prossima == null -> "Nessuna sveglia impostata"; else -> "Prossima: " + Azioni.ora(prossima) },
+            if (prefs.sveglia) "ON" else "OFF", prefs.sveglia, "sveglia")
+        val az = listOfNotNull("media".takeIf { prefs.autoMedia }, "suoneria".takeIf { prefs.autoSuoneria }, "vibrazione".takeIf { prefs.autoVibrazione })
+        riga(col, "🚗", "Auto", if (!prefs.auto) "Spenta" else if (prefs.dispositivi.isEmpty()) "Scegli il Bluetooth dell'auto" else az.joinToString(", ").replaceFirstChar { it.uppercase() },
+            if (prefs.auto) "ON" else "OFF", prefs.auto, "auto")
+        val notte = SoloChiamate.attiva(this)
+        riga(col, "🌙", "Notte", if (notte) "Attiva: notifiche mute" else "Spenta", if (notte) "ON" else "OFF", notte, "notte")
+        riga(col, "🏠", "Casa", prefs.casa.ifBlank { "Indirizzo da inserire" }, null, false, "casa")
+        val aggOk = prefs.aggAttivo && prefs.ghToken.isNotBlank()
+        riga(col, "🔄", "Aggiornamenti", when { !prefs.aggAttivo -> "Spenti"; prefs.ghToken.isBlank() -> "Manca il token GitHub"; prefs.aggProssimo > 0 -> "Prossimo: " + Azioni.ora(prefs.aggProssimo); else -> "" },
+            if (aggOk) "ON" else "OFF", aggOk, "aggiornamenti")
+        val manca = permessiMancanti()
+        riga(col, if (manca.isEmpty()) "✅" else "⚠️", "Permessi", if (manca.isEmpty()) "Tutti a posto" else "Da dare: " + manca.joinToString(", "), null, false, "permessi")
+    }
+
     @SuppressLint("BatteryLife")
     private fun disegna() {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(32)) }
-        col.addView(testo("Automazioni", 24f, true))
-
-        // ---- Permessi
-        col.addView(testo("Permessi", 18f, true).apply { setPadding(0, dp(16), 0, dp(4)) })
-        if (Build.VERSION.SDK_INT >= 31) permesso(col, "Sveglie e promemoria", Azioni.puoSveglieEsatte(this),
-            "Serve per intervenire esattamente all'ora della sveglia.") {
-            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(24), dp(18), dp(32)) }
+        if (pagina != "home") {
+            val titoli = mapOf("sveglia" to "⏰ Sveglia", "auto" to "🚗 Auto", "notte" to "🌙 Notte", "casa" to "🏠 Casa", "aggiornamenti" to "🔄 Aggiornamenti", "permessi" to "Permessi")
+            col.addView(TextView(this).apply {
+                text = "‹  Automazioni"; textSize = 16f; setTextColor(ORO); setPadding(0, dp(4), 0, dp(10))
+                setOnClickListener { pagina = "home"; disegna() }
+            })
+            col.addView(testo(titoli[pagina] ?: "", 24f, true).apply { setPadding(0, 0, 0, dp(10)) })
         }
-        permesso(col, "Accesso a Non disturbare", Azioni.haNonDisturbare(this),
-            "Serve per togliere il silenzioso e la modalità Non disturbare quando suona la sveglia.") {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-        }
-        if (Build.VERSION.SDK_INT >= 31) permesso(col, "Dispositivi nelle vicinanze (Bluetooth)", btOk(),
-            "Serve per riconoscere quando si collega l'auto e per accendere il Bluetooth alla sveglia.") {
-            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
-        }
-        permesso(col, "Modifica impostazioni di sistema", Azioni.puoScrivereImpostazioni(this),
-            "Serve per attivare la vibrazione insieme alla suoneria.") {
-            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
-        }
-        if (prefs.waAttivo) permesso(col, "Mostra sopra altre app", Settings.canDrawOverlays(this),
-            "Serve per aprire WhatsApp da solo al primo sblocco dopo la sveglia.") {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        }
-        permesso(col, "Impostazioni protette (Posizione)", Azioni.haImpostazioniProtette(this),
-            "Serve per spegnere la Posizione con Notte e accenderla con il widget Casa. Si dà una volta da Shizuku/aShell o da PC con: " +
-            "pm grant it.dellovo.automazioni android.permission.WRITE_SECURE_SETTINGS") {
-            val cm = getSystemService(android.content.ClipboardManager::class.java)
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("comando", "pm grant it.dellovo.automazioni android.permission.WRITE_SECURE_SETTINGS"))
-            Toast.makeText(this, "Comando copiato: incollalo in aShell You", Toast.LENGTH_LONG).show()
-        }
-        permesso(col, "Batteria senza restrizioni", batteriaOk(),
-            "Evita che il telefono blocchi l'app quando è in background.") {
-            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-        }
-        if (Build.MANUFACTURER.equals("Xiaomi", true) || Build.MANUFACTURER.equals("Redmi", true) || Build.MANUFACTURER.equals("POCO", true)) {
-            col.addView(testo("Xiaomi: attiva anche \"Avvio automatico\" per questa app, altrimenti dopo un riavvio non funziona.", 13f, alpha = 0.8f))
-            if (prefs.waAttivo) {
-                col.addView(testo("Xiaomi: per aprire WhatsApp allo sblocco, in \"Altre autorizzazioni\" attiva \"Apri nuove finestre in esecuzione in background\" e \"Mostra sulla schermata di blocco\".", 13f, alpha = 0.8f))
-                col.addView(bottone("Apri Altre autorizzazioni") {
-                    val miui = Intent("miui.intent.action.APP_PERM_EDITOR")
-                        .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
-                        .putExtra("extra_pkgname", packageName)
+        when (pagina) {
+        "home" -> home(col)
+        "permessi" -> {
+            // ---- Permessi
+            if (Build.VERSION.SDK_INT >= 31) permesso(col, "Sveglie e promemoria", Azioni.puoSveglieEsatte(this),
+                "Serve per intervenire esattamente all'ora della sveglia.") {
+                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+            }
+            permesso(col, "Accesso a Non disturbare", Azioni.haNonDisturbare(this),
+                "Serve per togliere il silenzioso e la modalità Non disturbare quando suona la sveglia.") {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            }
+            if (Build.VERSION.SDK_INT >= 31) permesso(col, "Dispositivi nelle vicinanze (Bluetooth)", btOk(),
+                "Serve per riconoscere quando si collega l'auto e per accendere il Bluetooth alla sveglia.") {
+                requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
+            }
+            permesso(col, "Modifica impostazioni di sistema", Azioni.puoScrivereImpostazioni(this),
+                "Serve per attivare la vibrazione insieme alla suoneria.") {
+                startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            if (prefs.waAttivo) permesso(col, "Mostra sopra altre app", Settings.canDrawOverlays(this),
+                "Serve per aprire WhatsApp da solo al primo sblocco dopo la sveglia.") {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+            permesso(col, "Impostazioni protette (Posizione)", Azioni.haImpostazioniProtette(this),
+                "Serve per spegnere la Posizione con Notte e accenderla con il widget Casa. Si dà una volta da Shizuku/aShell o da PC con: " +
+                "pm grant it.dellovo.automazioni android.permission.WRITE_SECURE_SETTINGS") {
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("comando", "pm grant it.dellovo.automazioni android.permission.WRITE_SECURE_SETTINGS"))
+                Toast.makeText(this, "Comando copiato: incollalo in aShell You", Toast.LENGTH_LONG).show()
+            }
+            permesso(col, "Batteria senza restrizioni", batteriaOk(),
+                "Evita che il telefono blocchi l'app quando è in background.") {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
+            if (Build.MANUFACTURER.equals("Xiaomi", true) || Build.MANUFACTURER.equals("Redmi", true) || Build.MANUFACTURER.equals("POCO", true)) {
+                col.addView(testo("Xiaomi: attiva anche \"Avvio automatico\" per questa app, altrimenti dopo un riavvio non funziona.", 13f, alpha = 0.8f))
+                if (prefs.waAttivo) {
+                    col.addView(testo("Xiaomi: per aprire WhatsApp allo sblocco, in \"Altre autorizzazioni\" attiva \"Apri nuove finestre in esecuzione in background\" e \"Mostra sulla schermata di blocco\".", 13f, alpha = 0.8f))
+                    col.addView(bottone("Apri Altre autorizzazioni") {
+                        val miui = Intent("miui.intent.action.APP_PERM_EDITOR")
+                            .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                            .putExtra("extra_pkgname", packageName)
+                        try { startActivity(miui) } catch (e: Exception) {
+                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                        }
+                    })
+                }
+                col.addView(bottone("Apri Avvio automatico") {
+                    val miui = Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
                     try { startActivity(miui) } catch (e: Exception) {
                         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                     }
                 })
             }
-            col.addView(bottone("Apri Avvio automatico") {
-                val miui = Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
-                try { startActivity(miui) } catch (e: Exception) {
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                }
-            })
+
         }
-
-        // ---- Aggiornamenti app
-        col.addView(testo("Aggiornamenti Juniores, Femminile e Film", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-        col.addView(Switch(this).apply {
-            text = "Avvia gli aggiornamenti su GitHub"; isChecked = prefs.aggAttivo; setTypeface(typeface, Typeface.BOLD)
-            setOnCheckedChangeListener { _, v -> prefs.aggAttivo = v; Aggiornamenti.programma(this@MainActivity); disegna() }
-        })
-        col.addView(testo("Ogni giorno alle 8, 11, 15, 18 e 20 (Juniores e Femminile) e il martedì alle 20:37 (Film). " +
-            "Il widget 🔄 Aggiorna li avvia subito tutti. Serve il telefono acceso e connesso.", 13f, alpha = 0.7f))
-        col.addView(testo("Token GitHub (resta solo su questo telefono)", 13f, alpha = 0.8f))
-        col.addView(campo(prefs.ghToken, "github_pat_…", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) {
-            prefs.ghToken = it.trim(); Aggiornamenti.programma(this)
-        })
-        if (prefs.aggAttivo && prefs.ghToken.isNotBlank() && prefs.aggProssimo > 0)
-            col.addView(testo("Prossimo avvio: " + Azioni.ora(prefs.aggProssimo), 14f, alpha = 0.8f))
-        col.addView(bottone("Aggiorna ora") {
-            sendBroadcast(Intent(this, AggiornaReceiver::class.java).setAction(Aggiornamenti.ORA))
-            Toast.makeText(this, "Avvio in corso…", Toast.LENGTH_SHORT).show()
-        })
-        if (prefs.aggUltimo.isNotEmpty()) col.addView(testo("Ultimo: " + prefs.aggUltimo, 13f, alpha = 0.8f))
-
-        // ---- Casa
-        col.addView(testo("Widget Casa", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-        col.addView(testo("Un tocco sul widget 🏠 Casa accende la Posizione e avvia la navigazione in auto con Google Maps verso questo indirizzo " +
-            "(tieni premuto sulla Home → Widget → Automazioni → Casa).", 13f, alpha = 0.7f))
-        col.addView(campo(prefs.casa, "Via, numero, città", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or InputType.TYPE_TEXT_FLAG_CAP_WORDS) { prefs.casa = it })
-        col.addView(bottone("Prova") { startActivity(Intent(this, VaiACasa::class.java)) })
-
-        // ---- Notte
-        col.addView(testo("Notte", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-        col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
-            "Spegne anche il Bluetooth, che si riaccende quando Notte finisce (se era acceso), e la Posizione, che resta spenta. " +
-            "Si attiva e disattiva dal widget \"Notte\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
-            "Si disattiva anche quando interviene l'automazione della sveglia o quando ti colleghi all'auto. Le chiamate WhatsApp restano mute, " +
-            "a meno di aggiungere WhatsApp alle eccezioni di Non disturbare nelle impostazioni del telefono.", 13f, alpha = 0.7f))
-        col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🌙 Notte" else "Stato: 🔔 Normale", 15f, true))
-        col.addView(bottone(if (SoloChiamate.attiva(this)) "Disattiva" else "Attiva") {
-            Toast.makeText(this, SoloChiamate.cambia(this), Toast.LENGTH_LONG).show(); disegna()
-        })
-
-        // ---- Regola sveglia
-        col.addView(testo("Quando suona la sveglia", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-        col.addView(Switch(this).apply {
-            text = "Attiva"; isChecked = prefs.sveglia; setTypeface(typeface, Typeface.BOLD)
-            setOnCheckedChangeListener { _, v -> prefs.sveglia = v; Azioni.programma(this@MainActivity); disegna() }
-        })
-        if (prefs.sveglia) {
-            col.addView(CheckBox(this).apply {
-                text = "Suoneria al massimo (toglie silenzioso e Non disturbare)"; isChecked = prefs.svSuoneria
-                setOnCheckedChangeListener { _, v -> prefs.svSuoneria = v }
+        "aggiornamenti" -> {
+            // ---- Aggiornamenti app
+            col.addView(Switch(this).apply {
+                text = "Avvia gli aggiornamenti su GitHub"; isChecked = prefs.aggAttivo; setTypeface(typeface, Typeface.BOLD)
+                setOnCheckedChangeListener { _, v -> prefs.aggAttivo = v; Aggiornamenti.programma(this@MainActivity); disegna() }
             })
-            col.addView(CheckBox(this).apply {
-                text = "Vibrazione insieme alla suoneria"; isChecked = prefs.svVibrazione
-                setOnCheckedChangeListener { _, v -> prefs.svVibrazione = v }
+            col.addView(testo("Ogni giorno alle 8, 11, 15, 18 e 20 (Juniores e Femminile) e il martedì alle 20:37 (Film). " +
+                "Il widget 🔄 Aggiorna li avvia subito tutti. Serve il telefono acceso e connesso.", 13f, alpha = 0.7f))
+            col.addView(testo("Token GitHub (resta solo su questo telefono)", 13f, alpha = 0.8f))
+            col.addView(campo(prefs.ghToken, "github_pat_…", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) {
+                prefs.ghToken = it.trim(); Aggiornamenti.programma(this)
             })
-            col.addView(CheckBox(this).apply {
-                text = "Accendi il Bluetooth"; isChecked = prefs.svBluetooth
-                setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
+            if (prefs.aggAttivo && prefs.ghToken.isNotBlank() && prefs.aggProssimo > 0)
+                col.addView(testo("Prossimo avvio: " + Azioni.ora(prefs.aggProssimo), 14f, alpha = 0.8f))
+            col.addView(bottone("Aggiorna ora") {
+                sendBroadcast(Intent(this, AggiornaReceiver::class.java).setAction(Aggiornamenti.ORA))
+                Toast.makeText(this, "Avvio in corso…", Toast.LENGTH_SHORT).show()
             })
-            col.addView(CheckBox(this).apply {
-                text = "Al primo sblocco apri WhatsApp con un messaggio"; isChecked = prefs.waAttivo
-                setOnCheckedChangeListener { _, v -> prefs.waAttivo = v; disegna() }
-            })
-            if (prefs.waAttivo) whatsapp(col)
+            if (prefs.aggUltimo.isNotEmpty()) col.addView(testo("Ultimo: " + prefs.aggUltimo, 13f, alpha = 0.8f))
+
         }
-        val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
-        col.addView(testo(when {
-            !prefs.sveglia -> "Disattivata"
-            prossima == null -> "Nessuna sveglia impostata nel telefono"
-            else -> "Prossimo controllo: ${Azioni.ora(prossima)}.\nIntervengo solo se in quel momento la sveglia sta davvero suonando: l'avviso \"sveglia imminente\" di Xiaomi viene ignorato."
-        } + (if (prefs.ultimaSveglia.isNotEmpty()) "\nUltimo controllo: ${prefs.ultimaSveglia}" else ""), 14f, alpha = 0.8f))
-        col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
+        "casa" -> {
+            // ---- Casa
+            col.addView(testo("Un tocco sul widget 🏠 Casa accende la Posizione e avvia la navigazione in auto con Google Maps verso questo indirizzo " +
+                "(tieni premuto sulla Home → Widget → Automazioni → Casa).", 13f, alpha = 0.7f))
+            col.addView(campo(prefs.casa, "Via, numero, città", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or InputType.TYPE_TEXT_FLAG_CAP_WORDS) { prefs.casa = it })
+            col.addView(bottone("Prova") { startActivity(Intent(this, VaiACasa::class.java)) })
 
-        // ---- Regola auto
-        col.addView(testo("Quando si collega l'auto", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-        col.addView(Switch(this).apply {
-            text = "Attiva quando si collega l'auto"; isChecked = prefs.auto; setTypeface(typeface, Typeface.BOLD)
-            setOnCheckedChangeListener { _, v -> prefs.auto = v; disegna() }
-        })
-        if (!prefs.auto) {
-            col.addView(testo("Disattivata", 14f, alpha = 0.7f))
-        } else {
-            col.addView(CheckBox(this).apply {
-                text = "Volume dei media al massimo"; isChecked = prefs.autoMedia
-                setOnCheckedChangeListener { _, v -> prefs.autoMedia = v }
-            })
-            col.addView(CheckBox(this).apply {
-                text = "Suoneria al massimo (toglie silenzioso e Non disturbare)"; isChecked = prefs.autoSuoneria
-                setOnCheckedChangeListener { _, v -> prefs.autoSuoneria = v }
-            })
-            col.addView(CheckBox(this).apply {
-                text = "Vibrazione insieme alla suoneria"; isChecked = prefs.autoVibrazione
-                setOnCheckedChangeListener { _, v -> prefs.autoVibrazione = v }
-            })
         }
-        if (prefs.auto && !btOk()) {
-            col.addView(testo("Dai il permesso Bluetooth qui sopra per scegliere l'auto.", 14f, alpha = 0.8f))
-        } else if (prefs.auto) {
-            col.addView(testo("Scegli il Bluetooth dell'auto (dispositivi già associati):", 14f, alpha = 0.8f))
-            val associati = try {
-                getSystemService(BluetoothManager::class.java).adapter?.bondedDevices?.toList() ?: emptyList()
-            } catch (e: SecurityException) { emptyList() }
-            if (associati.isEmpty()) col.addView(testo("Nessun dispositivo associato (o Bluetooth spento).", 14f, alpha = 0.7f))
-            for (d in associati.sortedBy { try { it.name ?: "" } catch (e: SecurityException) { "" } }) {
-                val nome = try { d.name } catch (e: SecurityException) { null } ?: d.address
+        "notte" -> {
+            // ---- Notte
+            col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
+                "Spegne anche il Bluetooth, che si riaccende quando Notte finisce (se era acceso), e la Posizione, che resta spenta. " +
+                "Si attiva e disattiva dal widget \"Notte\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
+                "Si disattiva anche quando interviene l'automazione della sveglia o quando ti colleghi all'auto. Le chiamate WhatsApp restano mute, " +
+                "a meno di aggiungere WhatsApp alle eccezioni di Non disturbare nelle impostazioni del telefono.", 13f, alpha = 0.7f))
+            col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🌙 Notte" else "Stato: 🔔 Normale", 15f, true))
+            col.addView(bottone(if (SoloChiamate.attiva(this)) "Disattiva" else "Attiva") {
+                Toast.makeText(this, SoloChiamate.cambia(this), Toast.LENGTH_LONG).show(); disegna()
+            })
+
+        }
+        "sveglia" -> {
+            // ---- Regola sveglia
+            col.addView(Switch(this).apply {
+                text = "Attiva"; isChecked = prefs.sveglia; setTypeface(typeface, Typeface.BOLD)
+                setOnCheckedChangeListener { _, v -> prefs.sveglia = v; Azioni.programma(this@MainActivity); disegna() }
+            })
+            if (prefs.sveglia) {
                 col.addView(CheckBox(this).apply {
-                    text = nome; isChecked = d.address in prefs.dispositivi
-                    setOnCheckedChangeListener { _, v ->
-                        prefs.dispositivi = if (v) prefs.dispositivi + d.address else prefs.dispositivi - d.address
-                    }
+                    text = "Suoneria al massimo (toglie silenzioso e Non disturbare)"; isChecked = prefs.svSuoneria
+                    setOnCheckedChangeListener { _, v -> prefs.svSuoneria = v }
+                })
+                col.addView(CheckBox(this).apply {
+                    text = "Vibrazione insieme alla suoneria"; isChecked = prefs.svVibrazione
+                    setOnCheckedChangeListener { _, v -> prefs.svVibrazione = v }
+                })
+                col.addView(CheckBox(this).apply {
+                    text = "Accendi il Bluetooth"; isChecked = prefs.svBluetooth
+                    setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
+                })
+                col.addView(CheckBox(this).apply {
+                    text = "Al primo sblocco apri WhatsApp con un messaggio"; isChecked = prefs.waAttivo
+                    setOnCheckedChangeListener { _, v -> prefs.waAttivo = v; disegna() }
+                })
+                if (prefs.waAttivo) whatsapp(col)
+            }
+            val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+            col.addView(testo(when {
+                !prefs.sveglia -> "Disattivata"
+                prossima == null -> "Nessuna sveglia impostata nel telefono"
+                else -> "Prossimo controllo: ${Azioni.ora(prossima)}.\nIntervengo solo se in quel momento la sveglia sta davvero suonando: l'avviso \"sveglia imminente\" di Xiaomi viene ignorato."
+            } + (if (prefs.ultimaSveglia.isNotEmpty()) "\nUltimo controllo: ${prefs.ultimaSveglia}" else ""), 14f, alpha = 0.8f))
+            col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
+
+        }
+        "auto" -> {
+            // ---- Regola auto
+            col.addView(Switch(this).apply {
+                text = "Attiva quando si collega l'auto"; isChecked = prefs.auto; setTypeface(typeface, Typeface.BOLD)
+                setOnCheckedChangeListener { _, v -> prefs.auto = v; disegna() }
+            })
+            if (!prefs.auto) {
+                col.addView(testo("Disattivata", 14f, alpha = 0.7f))
+            } else {
+                col.addView(CheckBox(this).apply {
+                    text = "Volume dei media al massimo"; isChecked = prefs.autoMedia
+                    setOnCheckedChangeListener { _, v -> prefs.autoMedia = v }
+                })
+                col.addView(CheckBox(this).apply {
+                    text = "Suoneria al massimo (toglie silenzioso e Non disturbare)"; isChecked = prefs.autoSuoneria
+                    setOnCheckedChangeListener { _, v -> prefs.autoSuoneria = v }
+                })
+                col.addView(CheckBox(this).apply {
+                    text = "Vibrazione insieme alla suoneria"; isChecked = prefs.autoVibrazione
+                    setOnCheckedChangeListener { _, v -> prefs.autoVibrazione = v }
                 })
             }
-        }
-        col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.azioniAuto(this), Toast.LENGTH_LONG).show(); disegna() })
+            if (prefs.auto && !btOk()) {
+                col.addView(testo("Dai il permesso Bluetooth qui sopra per scegliere l'auto.", 14f, alpha = 0.8f))
+            } else if (prefs.auto) {
+                col.addView(testo("Scegli il Bluetooth dell'auto (dispositivi già associati):", 14f, alpha = 0.8f))
+                val associati = try {
+                    getSystemService(BluetoothManager::class.java).adapter?.bondedDevices?.toList() ?: emptyList()
+                } catch (e: SecurityException) { emptyList() }
+                if (associati.isEmpty()) col.addView(testo("Nessun dispositivo associato (o Bluetooth spento).", 14f, alpha = 0.7f))
+                for (d in associati.sortedBy { try { it.name ?: "" } catch (e: SecurityException) { "" } }) {
+                    val nome = try { d.name } catch (e: SecurityException) { null } ?: d.address
+                    col.addView(CheckBox(this).apply {
+                        text = nome; isChecked = d.address in prefs.dispositivi
+                        setOnCheckedChangeListener { _, v ->
+                            prefs.dispositivi = if (v) prefs.dispositivi + d.address else prefs.dispositivi - d.address
+                        }
+                    })
+                }
+            }
+            col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.azioniAuto(this), Toast.LENGTH_LONG).show(); disegna() })
 
-        if (prefs.ultimo.isNotEmpty()) {
-            col.addView(testo("Ultimo intervento", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-            col.addView(testo(prefs.ultimo, 14f, alpha = 0.8f))
         }
-
-        setContentView(ScrollView(this).apply { addView(col) })
+        }
+        setContentView(ScrollView(this).apply { addView(col); isFillViewport = true; setBackgroundColor(0xFF111111.toInt()) })
     }
 
     private fun campo(valore: String, suggerimento: String, tipo: Int, salva: (String) -> Unit) = EditText(this).apply {
