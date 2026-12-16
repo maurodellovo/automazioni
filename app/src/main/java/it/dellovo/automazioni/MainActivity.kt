@@ -158,14 +158,25 @@ class MainActivity : Activity() {
         // ---- Regola auto
         col.addView(testo("Quando si collega l'auto", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(Switch(this).apply {
-            text = "Attiva: volume dei media al massimo"; isChecked = prefs.auto; setTypeface(typeface, Typeface.BOLD)
+            text = "Attiva quando si collega l'auto"; isChecked = prefs.auto; setTypeface(typeface, Typeface.BOLD)
             setOnCheckedChangeListener { _, v -> prefs.auto = v; disegna() }
         })
         if (!prefs.auto) {
             col.addView(testo("Disattivata", 14f, alpha = 0.7f))
-        } else if (!btOk()) {
-            col.addView(testo("Dai il permesso Bluetooth qui sopra per scegliere l'auto.", 14f, alpha = 0.8f))
         } else {
+            col.addView(testo("Volume dei media al massimo (sempre), e inoltre:", 14f, alpha = 0.8f))
+            col.addView(CheckBox(this).apply {
+                text = "Suoneria al massimo (toglie silenzioso e Non disturbare)"; isChecked = prefs.autoSuoneria
+                setOnCheckedChangeListener { _, v -> prefs.autoSuoneria = v }
+            })
+            col.addView(CheckBox(this).apply {
+                text = "Vibrazione insieme alla suoneria"; isChecked = prefs.autoVibrazione
+                setOnCheckedChangeListener { _, v -> prefs.autoVibrazione = v }
+            })
+        }
+        if (prefs.auto && !btOk()) {
+            col.addView(testo("Dai il permesso Bluetooth qui sopra per scegliere l'auto.", 14f, alpha = 0.8f))
+        } else if (prefs.auto) {
             col.addView(testo("Scegli il Bluetooth dell'auto (dispositivi già associati):", 14f, alpha = 0.8f))
             val associati = try {
                 getSystemService(BluetoothManager::class.java).adapter?.bondedDevices?.toList() ?: emptyList()
@@ -181,7 +192,7 @@ class MainActivity : Activity() {
                 })
             }
         }
-        col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.mediaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
+        col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.azioniAuto(this), Toast.LENGTH_LONG).show(); disegna() })
 
         if (prefs.ultimo.isNotEmpty()) {
             col.addView(testo("Ultimo intervento", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })

@@ -47,6 +47,12 @@ class Prefs(ctx: Context) {
     var auto: Boolean
         get() = p.getBoolean("auto", true)
         set(v) = p.edit().putBoolean("auto", v).apply()
+    var autoSuoneria: Boolean
+        get() = p.getBoolean("autoSuoneria", true)
+        set(v) = p.edit().putBoolean("autoSuoneria", v).apply()
+    var autoVibrazione: Boolean
+        get() = p.getBoolean("autoVibrazione", true)
+        set(v) = p.edit().putBoolean("autoVibrazione", v).apply()
     /** Indirizzi Bluetooth dei dispositivi "auto". */
     var dispositivi: Set<String>
         get() = p.getStringSet("dispositivi", emptySet()) ?: emptySet()
@@ -80,10 +86,19 @@ object Azioni {
     /** Alla sveglia: in base alle opzioni, suoneria al massimo e/o vibrazione insieme alla suoneria. */
     fun suoneriaAlMassimo(ctx: Context): String {
         val prefs = Prefs(ctx)
+        val esiti = mutableListOf<String>()
+        if (prefs.svSuoneria) esiti += soloSuoneria(ctx)
+        if (prefs.svVibrazione) esiti += vibrazioneSuoneria(ctx)
+        if (prefs.svBluetooth) esiti += accendiBluetooth(ctx)
+        if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
+        return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · " + it }
+    }
+
+    /** Toglie silenzioso e "Non disturbare" e porta la suoneria al massimo. */
+    fun soloSuoneria(ctx: Context): String {
         val am = ctx.getSystemService(AudioManager::class.java)
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val esiti = mutableListOf<String>()
-        if (prefs.svSuoneria) esiti += try {
+        return try {
             if (haNonDisturbare(ctx)) {
                 // toglie "Non disturbare", altrimenti la suoneria resterebbe muta
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
@@ -95,10 +110,15 @@ object Azioni {
             Log.w(TAG, e)
             "Serve l'accesso a \"Non disturbare\" per togliere il silenzioso"
         }
-        if (prefs.svVibrazione) esiti += vibrazioneSuoneria(ctx)
-        if (prefs.svBluetooth) esiti += accendiBluetooth(ctx)
-        if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
-        return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · " + it }
+    }
+
+    /** Collegamento all'auto: volume media al massimo e, in base alle opzioni, suoneria al massimo e vibrazione. */
+    fun azioniAuto(ctx: Context): String {
+        val prefs = Prefs(ctx)
+        val esiti = mutableListOf(mediaAlMassimo(ctx, registra = false))
+        if (prefs.autoSuoneria) esiti += soloSuoneria(ctx)
+        if (prefs.autoVibrazione) esiti += vibrazioneSuoneria(ctx)
+        return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · Auto: " + it }
     }
 
     fun puoScrivereImpostazioni(ctx: Context) = android.provider.Settings.System.canWrite(ctx)
@@ -128,11 +148,11 @@ object Azioni {
     }
 
     /** Volume dei media al massimo. */
-    fun mediaAlMassimo(ctx: Context): String {
+    fun mediaAlMassimo(ctx: Context, registra: Boolean = true): String {
         val am = ctx.getSystemService(AudioManager::class.java)
         am.setStreamVolume(AudioManager.STREAM_MUSIC, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
         return "Volume media al massimo (${am.getStreamVolume(AudioManager.STREAM_MUSIC)}/${am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)})"
-            .also { Prefs(ctx).ultimo = ora() + " · " + it }
+            .also { if (registra) Prefs(ctx).ultimo = ora() + " · " + it }
     }
 
     /**
