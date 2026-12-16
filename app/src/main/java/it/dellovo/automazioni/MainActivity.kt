@@ -122,6 +122,13 @@ class MainActivity : Activity() {
             })
         }
 
+        // ---- Casa
+        col.addView(testo("Widget Casa", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
+        col.addView(testo("Un tocco sul widget 🏠 Casa avvia la navigazione in auto con Google Maps verso questo indirizzo " +
+            "(tieni premuto sulla Home → Widget → Automazioni → Casa).", 13f, alpha = 0.7f))
+        col.addView(campo(prefs.casa, "Via, numero, città", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or InputType.TYPE_TEXT_FLAG_CAP_WORDS) { prefs.casa = it })
+        col.addView(bottone("Prova") { startActivity(Intent(this, VaiACasa::class.java)) })
+
         // ---- Notte
         col.addView(testo("Notte", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +

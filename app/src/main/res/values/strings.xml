@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Automazioni</string>
     <string name="widget_solo_chiamate">Notte: notifiche mute, le chiamate squillano</string>
+    <string name="widget_casa">Casa: un tocco per la navigazione verso casa</string>
 </resources>

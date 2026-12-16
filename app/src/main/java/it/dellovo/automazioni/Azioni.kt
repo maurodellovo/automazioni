@@ -47,6 +47,10 @@ class Prefs(ctx: Context) {
     var auto: Boolean
         get() = p.getBoolean("auto", true)
         set(v) = p.edit().putBoolean("auto", v).apply()
+    /** Indirizzo di casa per il widget "Casa". */
+    var casa: String
+        get() = p.getString("casa", "") ?: ""
+        set(v) = p.edit().putString("casa", v).apply()
     var autoMedia: Boolean
         get() = p.getBoolean("autoMedia", true)
         set(v) = p.edit().putBoolean("autoMedia", v).apply()

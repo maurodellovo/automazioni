@@ -16,6 +16,7 @@
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.google.android.apps.maps" />
     </queries>
 
     <application
@@ -67,5 +68,15 @@
                 <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Widget "Casa": navigazione verso casa -->
+        <receiver android:name=".CasaWidget" android:exported="false" android:label="Casa">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_casa_info" />
+        </receiver>
+        <activity android:name=".VaiACasa" android:exported="false" android:excludeFromRecents="true"
+            android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
     </application>
 </manifest>
