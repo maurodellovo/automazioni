@@ -17,7 +17,7 @@ import android.widget.Toast
  * Modalità "Solo chiamate": Non disturbare con una regola che lascia squillare le chiamate di chiunque
  * (e le chiamate ripetute), lascia passare sveglie e audio multimediale, e zittisce le notifiche.
  * Le regole di Non disturbare che c'erano prima vengono salvate e rimesse alla disattivazione.
- * Finisce quando si tocca il widget, quando interviene l'automazione della sveglia,
+ * Finisce quando si tocca il widget, quando interviene l'automazione della sveglia o quella dell'auto,
  * o se Non disturbare viene spento in altro modo (per esempio dal Centro di controllo).
  */
 object SoloChiamate {

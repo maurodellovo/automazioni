@@ -126,7 +126,7 @@ class MainActivity : Activity() {
         col.addView(testo("Solo chiamate", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
             "Si attiva e disattiva dal widget \"Solo chiamate\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
-            "Si disattiva anche quando interviene l'automazione della sveglia. Le chiamate WhatsApp restano mute, " +
+            "Si disattiva anche quando interviene l'automazione della sveglia o quando ti colleghi all'auto. Le chiamate WhatsApp restano mute, " +
             "a meno di aggiungere WhatsApp alle eccezioni di Non disturbare nelle impostazioni del telefono.", 13f, alpha = 0.7f))
         col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🔕 Solo chiamate" else "Stato: 🔔 Normale", 15f, true))
         col.addView(bottone(if (SoloChiamate.attiva(this)) "Disattiva" else "Attiva") {

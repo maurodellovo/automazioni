@@ -98,13 +98,12 @@ object Azioni {
     }
 
     /** Toglie silenzioso e "Non disturbare" e porta la suoneria al massimo. */
-    fun soloSuoneria(ctx: Context, rispettaSoloChiamate: Boolean = false): String {
+    fun soloSuoneria(ctx: Context): String {
         val am = ctx.getSystemService(AudioManager::class.java)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         return try {
-            if (haNonDisturbare(ctx) && !(rispettaSoloChiamate && SoloChiamate.attiva(ctx))) {
+            if (haNonDisturbare(ctx)) {
                 // toglie "Non disturbare", altrimenti la suoneria resterebbe muta
-                // (con "Solo chiamate" attivo, in auto, resta: le chiamate squillano comunque)
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             }
             am.ringerMode = AudioManager.RINGER_MODE_NORMAL
@@ -120,8 +119,10 @@ object Azioni {
     fun azioniAuto(ctx: Context): String {
         val prefs = Prefs(ctx)
         val esiti = mutableListOf<String>()
+        // il collegamento all'auto chiude la modalità "Solo chiamate" e rimette tutto come prima
+        if (SoloChiamate.attiva(ctx)) { SoloChiamate.disattiva(ctx); esiti += "Solo chiamate disattivato" }
         if (prefs.autoMedia) esiti += mediaAlMassimo(ctx, registra = false)
-        if (prefs.autoSuoneria) esiti += soloSuoneria(ctx, rispettaSoloChiamate = true)
+        if (prefs.autoSuoneria) esiti += soloSuoneria(ctx)
         if (prefs.autoVibrazione) esiti += vibrazioneSuoneria(ctx)
         if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
         return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · Auto: " + it }
