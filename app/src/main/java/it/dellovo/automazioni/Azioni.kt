@@ -47,6 +47,9 @@ class Prefs(ctx: Context) {
     var auto: Boolean
         get() = p.getBoolean("auto", true)
         set(v) = p.edit().putBoolean("auto", v).apply()
+    var autoMedia: Boolean
+        get() = p.getBoolean("autoMedia", true)
+        set(v) = p.edit().putBoolean("autoMedia", v).apply()
     var autoSuoneria: Boolean
         get() = p.getBoolean("autoSuoneria", true)
         set(v) = p.edit().putBoolean("autoSuoneria", v).apply()
@@ -112,12 +115,14 @@ object Azioni {
         }
     }
 
-    /** Collegamento all'auto: volume media al massimo e, in base alle opzioni, suoneria al massimo e vibrazione. */
+    /** Collegamento all'auto: in base alle opzioni, volume media al massimo, suoneria al massimo e vibrazione. */
     fun azioniAuto(ctx: Context): String {
         val prefs = Prefs(ctx)
-        val esiti = mutableListOf(mediaAlMassimo(ctx, registra = false))
+        val esiti = mutableListOf<String>()
+        if (prefs.autoMedia) esiti += mediaAlMassimo(ctx, registra = false)
         if (prefs.autoSuoneria) esiti += soloSuoneria(ctx)
         if (prefs.autoVibrazione) esiti += vibrazioneSuoneria(ctx)
+        if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
         return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · Auto: " + it }
     }
 

@@ -164,7 +164,10 @@ class MainActivity : Activity() {
         if (!prefs.auto) {
             col.addView(testo("Disattivata", 14f, alpha = 0.7f))
         } else {
-            col.addView(testo("Volume dei media al massimo (sempre), e inoltre:", 14f, alpha = 0.8f))
+            col.addView(CheckBox(this).apply {
+                text = "Volume dei media al massimo"; isChecked = prefs.autoMedia
+                setOnCheckedChangeListener { _, v -> prefs.autoMedia = v }
+            })
             col.addView(CheckBox(this).apply {
                 text = "Suoneria al massimo (toglie silenzioso e Non disturbare)"; isChecked = prefs.autoSuoneria
                 setOnCheckedChangeListener { _, v -> prefs.autoSuoneria = v }
