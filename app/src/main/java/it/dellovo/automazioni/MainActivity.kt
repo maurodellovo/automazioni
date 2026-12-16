@@ -125,6 +125,7 @@ class MainActivity : Activity() {
         // ---- Notte
         col.addView(testo("Notte", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
+            "Spegne anche il Bluetooth, che si riaccende quando Notte finisce (se era acceso). " +
             "Si attiva e disattiva dal widget \"Notte\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
             "Si disattiva anche quando interviene l'automazione della sveglia o quando ti colleghi all'auto. Le chiamate WhatsApp restano mute, " +
             "a meno di aggiungere WhatsApp alle eccezioni di Non disturbare nelle impostazioni del telefono.", 13f, alpha = 0.7f))

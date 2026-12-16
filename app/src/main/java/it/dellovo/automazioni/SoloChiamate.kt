@@ -14,7 +14,8 @@ import android.widget.RemoteViews
 import android.widget.Toast
 
 /**
- * Modalità "Notte": Non disturbare con una regola che lascia squillare le chiamate di chiunque
+ * Modalità "Notte": spegne il Bluetooth (e lo riaccende alla fine, se era acceso) e attiva
+ * Non disturbare con una regola che lascia squillare le chiamate di chiunque
  * (e le chiamate ripetute), lascia passare sveglie e audio multimediale, e zittisce le notifiche.
  * Le regole di Non disturbare che c'erano prima vengono salvate e rimesse alla disattivazione.
  * Finisce quando si tocca il widget, quando interviene l'automazione della sveglia o quella dell'auto,
@@ -52,8 +53,9 @@ object SoloChiamate {
             nm.notificationPolicy = NotificationManager.Policy(cat,
                 NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            val bt = spegniBluetooth(ctx)
             aggiornaWidget(ctx)
-            "🌙 Notte: notifiche mute, le chiamate squillano".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+            "🌙 Notte: notifiche mute, le chiamate squillano · $bt".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
         } catch (e: Exception) {
             Log.w(TAG, e); sp(ctx).edit().putBoolean("attiva", false).apply(); aggiornaWidget(ctx)
             "Non è stato possibile attivare Notte"
@@ -76,8 +78,22 @@ object SoloChiamate {
                 }
             }
         } catch (e: Exception) { Log.w(TAG, e) }
+        val bt = if (s.getBoolean("btSpento", false)) { s.edit().putBoolean("btSpento", false).apply(); " · " + Azioni.accendiBluetooth(ctx) } else ""
         aggiornaWidget(ctx)
-        return "🔔 Normale: suoni e notifiche come prima".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+        return "🔔 Normale: suoni e notifiche come prima$bt".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+    }
+
+    /** Spegne il Bluetooth se è acceso e si ricorda di riaccenderlo alla fine di "Notte". */
+    @Suppress("DEPRECATION")
+    private fun spegniBluetooth(ctx: Context): String {
+        val ad = ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return "Bluetooth non presente"
+        return try {
+            if (!ad.isEnabled) { sp(ctx).edit().putBoolean("btSpento", false).apply(); "Bluetooth già spento" }
+            else if (ad.disable()) { sp(ctx).edit().putBoolean("btSpento", true).apply(); "Bluetooth spento" }
+            else "il telefono non ha permesso di spegnere il Bluetooth"
+        } catch (e: SecurityException) {
+            Log.w(TAG, e); "Bluetooth: manca il permesso \"Dispositivi nelle vicinanze\""
+        }
     }
 
     fun aggiornaWidget(ctx: Context) {
