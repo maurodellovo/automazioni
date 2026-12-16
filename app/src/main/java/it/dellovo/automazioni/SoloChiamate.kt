@@ -1,0 +1,131 @@
+package it.dellovo.automazioni
+
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import android.widget.RemoteViews
+import android.widget.Toast
+
+/**
+ * Modalità "Solo chiamate": Non disturbare con una regola che lascia squillare le chiamate di chiunque
+ * (e le chiamate ripetute), lascia passare sveglie e audio multimediale, e zittisce le notifiche.
+ * Le regole di Non disturbare che c'erano prima vengono salvate e rimesse alla disattivazione.
+ * Finisce quando si tocca il widget, quando interviene l'automazione della sveglia,
+ * o se Non disturbare viene spento in altro modo (per esempio dal Centro di controllo).
+ */
+object SoloChiamate {
+    private const val TAG = "SoloChiamate"
+    private const val P = "solochiamate"
+
+    private fun sp(ctx: Context) = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
+    fun attiva(ctx: Context) = sp(ctx).getBoolean("attiva", false)
+
+    /** Attiva o disattiva; restituisce il messaggio da mostrare. */
+    fun cambia(ctx: Context): String = if (attiva(ctx)) disattiva(ctx) else accendi(ctx)
+
+    fun accendi(ctx: Context): String {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (!nm.isNotificationPolicyAccessGranted) return "Serve l'accesso a \"Non disturbare\": aprilo dall'app Automazioni"
+        return try {
+            val vecchia = nm.notificationPolicy
+            sp(ctx).edit()
+                .putBoolean("attiva", true)
+                .putInt("cat", vecchia.priorityCategories)
+                .putInt("chiamate", vecchia.priorityCallSenders)
+                .putInt("messaggi", vecchia.priorityMessageSenders)
+                .putInt("effetti", vecchia.suppressedVisualEffects)
+                .putInt("filtro", nm.currentInterruptionFilter)
+                .commit()
+            var cat = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS or
+                NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS
+            if (Build.VERSION.SDK_INT >= 28) cat = cat or
+                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS or
+                NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA
+            // effetti visivi = 0: le notifiche continuano a comparire, solo senza suono
+            nm.notificationPolicy = NotificationManager.Policy(cat,
+                NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
+            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            aggiornaWidget(ctx)
+            "🔕 Solo chiamate: notifiche mute, le chiamate squillano".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+        } catch (e: Exception) {
+            Log.w(TAG, e); sp(ctx).edit().putBoolean("attiva", false).apply(); aggiornaWidget(ctx)
+            "Non è stato possibile attivare Solo chiamate"
+        }
+    }
+
+    /** Rimette le regole di prima. Con spegniNonDisturbare = true toglie anche Non disturbare. */
+    fun disattiva(ctx: Context, spegniNonDisturbare: Boolean = true): String {
+        val s = sp(ctx)
+        if (!s.getBoolean("attiva", false)) { aggiornaWidget(ctx); return "Solo chiamate non era attivo" }
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        s.edit().putBoolean("attiva", false).commit()
+        try {
+            if (nm.isNotificationPolicyAccessGranted) {
+                nm.notificationPolicy = NotificationManager.Policy(s.getInt("cat", 0), s.getInt("chiamate", 0),
+                    s.getInt("messaggi", 0), s.getInt("effetti", 0))
+                if (spegniNonDisturbare) {
+                    val prima = s.getInt("filtro", NotificationManager.INTERRUPTION_FILTER_ALL)
+                    nm.setInterruptionFilter(if (prima == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) NotificationManager.INTERRUPTION_FILTER_ALL else prima)
+                }
+            }
+        } catch (e: Exception) { Log.w(TAG, e) }
+        aggiornaWidget(ctx)
+        return "🔔 Normale: suoni e notifiche come prima".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+    }
+
+    fun aggiornaWidget(ctx: Context) {
+        val am = AppWidgetManager.getInstance(ctx)
+        val ids = am.getAppWidgetIds(ComponentName(ctx, SoloChiamateWidget::class.java))
+        if (ids.isNotEmpty()) SoloChiamateWidget.disegna(ctx, am, ids)
+    }
+}
+
+/** Widget 1×1: un tocco attiva o disattiva "Solo chiamate". */
+class SoloChiamateWidget : AppWidgetProvider() {
+    companion object {
+        const val TOCCO = "it.dellovo.automazioni.SOLO_CHIAMATE"
+        fun disegna(ctx: Context, am: AppWidgetManager, ids: IntArray) {
+            val on = SoloChiamate.attiva(ctx)
+            val v = RemoteViews(ctx.packageName, R.layout.widget_solo_chiamate)
+            v.setTextViewText(R.id.icona, if (on) "🔕" else "🔔")
+            v.setTextViewText(R.id.etichetta, if (on) "Solo\nchiamate" else "Normale")
+            v.setInt(R.id.sfondo, "setBackgroundResource", if (on) R.drawable.widget_on else R.drawable.widget_off)
+            val pi = PendingIntent.getBroadcast(ctx, 7,
+                Intent(ctx, SoloChiamateWidget::class.java).setAction(TOCCO),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            v.setOnClickPendingIntent(R.id.sfondo, pi)
+            am.updateAppWidget(ids, v)
+        }
+    }
+
+    override fun onUpdate(ctx: Context, am: AppWidgetManager, ids: IntArray) = disegna(ctx, am, ids)
+
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == TOCCO) {
+            if (!Azioni.haNonDisturbare(ctx)) {
+                Toast.makeText(ctx, "Serve l'accesso a \"Non disturbare\": dallo nell'app Automazioni", Toast.LENGTH_LONG).show()
+                return
+            }
+            Toast.makeText(ctx, SoloChiamate.cambia(ctx), Toast.LENGTH_SHORT).show()
+            return
+        }
+        super.onReceive(ctx, intent)
+    }
+}
+
+/** Se Non disturbare viene spento in altro modo, chiude "Solo chiamate" e rimette le regole di prima. */
+class FiltroReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (!SoloChiamate.attiva(ctx)) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL)
+            SoloChiamate.disattiva(ctx, spegniNonDisturbare = false)
+    }
+}

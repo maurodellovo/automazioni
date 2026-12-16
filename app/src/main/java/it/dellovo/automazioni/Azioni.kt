@@ -98,12 +98,13 @@ object Azioni {
     }
 
     /** Toglie silenzioso e "Non disturbare" e porta la suoneria al massimo. */
-    fun soloSuoneria(ctx: Context): String {
+    fun soloSuoneria(ctx: Context, rispettaSoloChiamate: Boolean = false): String {
         val am = ctx.getSystemService(AudioManager::class.java)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         return try {
-            if (haNonDisturbare(ctx)) {
+            if (haNonDisturbare(ctx) && !(rispettaSoloChiamate && SoloChiamate.attiva(ctx))) {
                 // toglie "Non disturbare", altrimenti la suoneria resterebbe muta
+                // (con "Solo chiamate" attivo, in auto, resta: le chiamate squillano comunque)
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             }
             am.ringerMode = AudioManager.RINGER_MODE_NORMAL
@@ -120,7 +121,7 @@ object Azioni {
         val prefs = Prefs(ctx)
         val esiti = mutableListOf<String>()
         if (prefs.autoMedia) esiti += mediaAlMassimo(ctx, registra = false)
-        if (prefs.autoSuoneria) esiti += soloSuoneria(ctx)
+        if (prefs.autoSuoneria) esiti += soloSuoneria(ctx, rispettaSoloChiamate = true)
         if (prefs.autoVibrazione) esiti += vibrazioneSuoneria(ctx)
         if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
         return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · Auto: " + it }
@@ -218,6 +219,8 @@ object Azioni {
     /** Le azioni della sveglia: suoneria, vibrazione, Bluetooth e, la mattina, il messaggio WhatsApp. */
     private fun intervieni(ctx: Context) {
         val prefs = Prefs(ctx)
+        // la sveglia chiude la modalità "Solo chiamate" e rimette le regole di Non disturbare di prima
+        if (SoloChiamate.attiva(ctx)) SoloChiamate.disattiva(ctx)
         if (prefs.sveglia) suoneriaAlMassimo(ctx)
         val adesso = java.util.Calendar.getInstance()
         val oggi = adesso.get(java.util.Calendar.DAY_OF_WEEK).toString()
