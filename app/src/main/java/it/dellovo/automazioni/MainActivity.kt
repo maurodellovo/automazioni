@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         col.addView(testo(when {
             !prefs.sveglia -> "Disattivata"
             prossima == null -> "Nessuna sveglia impostata nel telefono"
-            else -> "Prossimo controllo: ${Azioni.ora(prossima)}.\nL'Orologio di Xiaomi a volte indica l'orario del suo avviso \"sveglia imminente\" invece di quello della sveglia: in quel caso lo riconosco e intervengo all'ora vera."
+            else -> "Prossimo controllo: ${Azioni.ora(prossima)}.\nIntervengo solo se in quel momento la sveglia sta davvero suonando: l'avviso \"sveglia imminente\" di Xiaomi viene ignorato."
         } + (if (prefs.ultimaSveglia.isNotEmpty()) "\nUltimo controllo: ${prefs.ultimaSveglia}" else ""), 14f, alpha = 0.8f))
         col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
 

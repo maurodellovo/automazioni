@@ -153,36 +153,55 @@ object Azioni {
         prefs.programmato = prossima
     }
 
-    /** Al controllo: è la sveglia vera o solo l'avviso un'ora prima? */
-    fun alControllo(ctx: Context, ricontrollo: Boolean = false) {
-        val ora = System.currentTimeMillis()
-        val alarm = ctx.getSystemService(AlarmManager::class.java)
-        val dopo = alarm.nextAlarmClock?.triggerTime
-        // l'Orologio potrebbe non aver ancora aggiornato la "prossima sveglia": si ricontrolla tra 90 secondi
-        if (dopo != null && kotlin.math.abs(dopo - ora) <= 2 * 60_000L && !ricontrollo) {
-            val pi = PendingIntent.getBroadcast(ctx, 2, Intent(ctx, SvegliaReceiver::class.java).setAction(RICONTROLLA),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ora + 90_000L, pi)
-            else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ora + 90_000L, pi)
-            return
-        }
-        // se adesso Android indica una sveglia entro poco più di un'ora, quello appena scattato era l'avviso
-        if (dopo != null && dopo - ora > 2 * 60_000L && dopo - ora <= 62 * 60_000L) {
-            Prefs(ctx).ultimaSveglia = ora() + " · avviso ignorato, aspetto la sveglia delle " +
-                java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN).format(dopo)
+    /** Vero se in questo momento qualche app sta suonando con l'audio "sveglia" (la sveglia vera, non l'avviso). */
+    fun svegliaSuona(ctx: Context): Boolean = try {
+        ctx.getSystemService(AudioManager::class.java).activePlaybackConfigurations
+            .any { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_ALARM }
+    } catch (e: Exception) { false }
+
+    /**
+     * Al controllo programmato: interviene solo se la sveglia sta davvero suonando.
+     * Se non suona (era l'avviso "sveglia imminente" o un orario sbagliato) riprova per circa 2 minuti,
+     * poi rinuncia e si riprogramma sulla prossima sveglia.
+     */
+    fun alControllo(ctx: Context, tentativo: Int = 0) {
+        val prefs = Prefs(ctx)
+        val hh = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN)
+        if (svegliaSuona(ctx)) {
+            // una sola volta per sveglia: il "rimanda" non fa ripartire tutto
+            if (System.currentTimeMillis() - prefs.ultimoScatto > 30 * 60_000L) {
+                prefs.ultimoScatto = System.currentTimeMillis()
+                intervieni(ctx)
+                prefs.ultimaSveglia = ora() + " · sveglia sentita: intervento fatto"
+            }
             programma(ctx); return
         }
+        if (tentativo < 8) { // 8 tentativi ogni 15 secondi
+            val alarm = ctx.getSystemService(AlarmManager::class.java)
+            val pi = PendingIntent.getBroadcast(ctx, 2,
+                Intent(ctx, SvegliaReceiver::class.java).setAction(RICONTROLLA).putExtra("tentativo", tentativo + 1),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val t = System.currentTimeMillis() + 15_000L
+            if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
+            else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
+            return
+        }
+        val prossima = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+        prefs.ultimaSveglia = ora() + " · nessuna sveglia suonava (avviso dell'Orologio): ignorato" +
+            (if (prossima != null) ", prossimo controllo alle " + hh.format(prossima) else "")
+        programma(ctx)
+    }
+
+    /** Le azioni della sveglia: suoneria, vibrazione, Bluetooth e, la mattina, il messaggio WhatsApp. */
+    private fun intervieni(ctx: Context) {
         val prefs = Prefs(ctx)
         if (prefs.sveglia) suoneriaAlMassimo(ctx)
-        prefs.ultimaSveglia = ora() + " · sveglia: intervento fatto"
-        // messaggio WhatsApp al primo sblocco, nei giorni scelti
         val adesso = java.util.Calendar.getInstance()
         val oggi = adesso.get(java.util.Calendar.DAY_OF_WEEK).toString()
         val mattino = adesso.get(java.util.Calendar.HOUR_OF_DAY) < prefs.waEntroOra
         if (prefs.sveglia && prefs.waAttivo && oggi in prefs.waGiorni && mattino) {
             try { AttesaSblocco.avvia(ctx) } catch (e: Exception) { Log.w(TAG, e); AttesaSblocco.notificaMessaggio(ctx) }
         }
-        programma(ctx)
     }
 
     fun ora(t: Long = System.currentTimeMillis()): String =
