@@ -53,15 +53,15 @@
             </intent-filter>
         </receiver>
 
-        <!-- Widget "Solo chiamate" -->
-        <receiver android:name=".SoloChiamateWidget" android:exported="false" android:label="Solo chiamate">
+        <!-- Widget "Notte" -->
+        <receiver android:name=".SoloChiamateWidget" android:exported="false" android:label="Notte">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_solo_chiamate_info" />
         </receiver>
 
-        <!-- Non disturbare spento da fuori: chiude "Solo chiamate" (arriva alle app con accesso a Non disturbare) -->
+        <!-- Non disturbare spento da fuori: chiude "Notte" (arriva alle app con accesso a Non disturbare) -->
         <receiver android:name=".FiltroReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />

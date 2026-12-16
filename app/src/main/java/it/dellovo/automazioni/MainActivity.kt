@@ -122,13 +122,13 @@ class MainActivity : Activity() {
             })
         }
 
-        // ---- Solo chiamate
-        col.addView(testo("Solo chiamate", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
+        // ---- Notte
+        col.addView(testo("Notte", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
         col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
-            "Si attiva e disattiva dal widget \"Solo chiamate\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
+            "Si attiva e disattiva dal widget \"Notte\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
             "Si disattiva anche quando interviene l'automazione della sveglia o quando ti colleghi all'auto. Le chiamate WhatsApp restano mute, " +
             "a meno di aggiungere WhatsApp alle eccezioni di Non disturbare nelle impostazioni del telefono.", 13f, alpha = 0.7f))
-        col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🔕 Solo chiamate" else "Stato: 🔔 Normale", 15f, true))
+        col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🌙 Notte" else "Stato: 🔔 Normale", 15f, true))
         col.addView(bottone(if (SoloChiamate.attiva(this)) "Disattiva" else "Attiva") {
             Toast.makeText(this, SoloChiamate.cambia(this), Toast.LENGTH_LONG).show(); disegna()
         })

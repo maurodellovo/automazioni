@@ -119,8 +119,8 @@ object Azioni {
     fun azioniAuto(ctx: Context): String {
         val prefs = Prefs(ctx)
         val esiti = mutableListOf<String>()
-        // il collegamento all'auto chiude la modalità "Solo chiamate" e rimette tutto come prima
-        if (SoloChiamate.attiva(ctx)) { SoloChiamate.disattiva(ctx); esiti += "Solo chiamate disattivato" }
+        // il collegamento all'auto chiude la modalità "Notte" e rimette tutto come prima
+        if (SoloChiamate.attiva(ctx)) { SoloChiamate.disattiva(ctx); esiti += "Notte disattivata" }
         if (prefs.autoMedia) esiti += mediaAlMassimo(ctx, registra = false)
         if (prefs.autoSuoneria) esiti += soloSuoneria(ctx)
         if (prefs.autoVibrazione) esiti += vibrazioneSuoneria(ctx)
@@ -220,7 +220,7 @@ object Azioni {
     /** Le azioni della sveglia: suoneria, vibrazione, Bluetooth e, la mattina, il messaggio WhatsApp. */
     private fun intervieni(ctx: Context) {
         val prefs = Prefs(ctx)
-        // la sveglia chiude la modalità "Solo chiamate" e rimette le regole di Non disturbare di prima
+        // la sveglia chiude la modalità "Notte" e rimette le regole di Non disturbare di prima
         if (SoloChiamate.attiva(ctx)) SoloChiamate.disattiva(ctx)
         if (prefs.sveglia) suoneriaAlMassimo(ctx)
         val adesso = java.util.Calendar.getInstance()

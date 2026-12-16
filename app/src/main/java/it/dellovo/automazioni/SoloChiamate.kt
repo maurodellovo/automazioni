@@ -14,7 +14,7 @@ import android.widget.RemoteViews
 import android.widget.Toast
 
 /**
- * Modalità "Solo chiamate": Non disturbare con una regola che lascia squillare le chiamate di chiunque
+ * Modalità "Notte": Non disturbare con una regola che lascia squillare le chiamate di chiunque
  * (e le chiamate ripetute), lascia passare sveglie e audio multimediale, e zittisce le notifiche.
  * Le regole di Non disturbare che c'erano prima vengono salvate e rimesse alla disattivazione.
  * Finisce quando si tocca il widget, quando interviene l'automazione della sveglia o quella dell'auto,
@@ -53,17 +53,17 @@ object SoloChiamate {
                 NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             aggiornaWidget(ctx)
-            "🔕 Solo chiamate: notifiche mute, le chiamate squillano".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+            "🌙 Notte: notifiche mute, le chiamate squillano".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
         } catch (e: Exception) {
             Log.w(TAG, e); sp(ctx).edit().putBoolean("attiva", false).apply(); aggiornaWidget(ctx)
-            "Non è stato possibile attivare Solo chiamate"
+            "Non è stato possibile attivare Notte"
         }
     }
 
     /** Rimette le regole di prima. Con spegniNonDisturbare = true toglie anche Non disturbare. */
     fun disattiva(ctx: Context, spegniNonDisturbare: Boolean = true): String {
         val s = sp(ctx)
-        if (!s.getBoolean("attiva", false)) { aggiornaWidget(ctx); return "Solo chiamate non era attivo" }
+        if (!s.getBoolean("attiva", false)) { aggiornaWidget(ctx); return "Notte non era attiva" }
         val nm = ctx.getSystemService(NotificationManager::class.java)
         s.edit().putBoolean("attiva", false).commit()
         try {
@@ -87,15 +87,15 @@ object SoloChiamate {
     }
 }
 
-/** Widget 1×1: un tocco attiva o disattiva "Solo chiamate". */
+/** Widget 1×1: un tocco attiva o disattiva "Notte". */
 class SoloChiamateWidget : AppWidgetProvider() {
     companion object {
         const val TOCCO = "it.dellovo.automazioni.SOLO_CHIAMATE"
         fun disegna(ctx: Context, am: AppWidgetManager, ids: IntArray) {
             val on = SoloChiamate.attiva(ctx)
             val v = RemoteViews(ctx.packageName, R.layout.widget_solo_chiamate)
-            v.setTextViewText(R.id.icona, if (on) "🔕" else "🔔")
-            v.setTextViewText(R.id.etichetta, if (on) "Solo\nchiamate" else "Normale")
+            v.setTextViewText(R.id.icona, if (on) "🌙" else "🔔")
+            v.setTextViewText(R.id.etichetta, if (on) "Notte" else "Normale")
             v.setInt(R.id.sfondo, "setBackgroundResource", if (on) R.drawable.widget_on else R.drawable.widget_off)
             val pi = PendingIntent.getBroadcast(ctx, 7,
                 Intent(ctx, SoloChiamateWidget::class.java).setAction(TOCCO),
@@ -120,7 +120,7 @@ class SoloChiamateWidget : AppWidgetProvider() {
     }
 }
 
-/** Se Non disturbare viene spento in altro modo, chiude "Solo chiamate" e rimette le regole di prima. */
+/** Se Non disturbare viene spento in altro modo, chiude "Notte" e rimette le regole di prima. */
 class FiltroReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (!SoloChiamate.attiva(ctx)) return
