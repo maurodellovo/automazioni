@@ -7,22 +7,35 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * All'orario della prossima sveglia controlla se la sveglia sta davvero suonando.
- * Il primo controllo ascolta per qualche secondo (la sveglia può partire con un attimo di ritardo).
+ * All'orario della prossima sveglia ascolta se la sveglia sta davvero suonando:
+ * un controllo ogni 3 secondi per al massimo 1 minuto, e si ferma al primo suono sentito.
+ * Ogni controllo dura pochi millesimi di secondo: il consumo di batteria è trascurabile.
  */
 class SvegliaReceiver : BroadcastReceiver() {
+    companion object {
+        private const val OGNI_MS = 3_000L
+        private const val PER_MS = 60_000L
+        private const val GIRO_MS = 8_000L // ogni ricevitore può lavorare solo qualche secondo: si procede a giri
+    }
+
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
-            Azioni.SCATTA -> {
+            Azioni.SCATTA, Azioni.RICONTROLLA -> {
+                val inizio = intent.getLongExtra("inizio", System.currentTimeMillis())
+                val giro = System.currentTimeMillis()
                 val fine = goAsync()
                 val h = Handler(Looper.getMainLooper())
-                fun prova(n: Int) {
-                    if (Azioni.svegliaSuona(ctx) || n >= 4) { Azioni.alControllo(ctx); fine.finish() }
-                    else h.postDelayed({ prova(n + 1) }, 2000)
+                fun ascolta() {
+                    val adesso = System.currentTimeMillis()
+                    when {
+                        Azioni.svegliaSuona(ctx) -> { Azioni.svegliaSentita(ctx); fine.finish() }
+                        adesso - inizio >= PER_MS -> { Azioni.nessunaSveglia(ctx); fine.finish() }
+                        adesso - giro + OGNI_MS > GIRO_MS -> { Azioni.proseguiAscolto(ctx, inizio); fine.finish() }
+                        else -> h.postDelayed({ ascolta() }, OGNI_MS)
+                    }
                 }
-                prova(0)
+                ascolta()
             }
-            Azioni.RICONTROLLA -> Azioni.alControllo(ctx, intent.getIntExtra("tentativo", 8))
             else -> Azioni.programma(ctx)
         }
     }

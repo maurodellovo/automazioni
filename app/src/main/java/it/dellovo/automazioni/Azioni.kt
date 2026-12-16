@@ -159,37 +159,35 @@ object Azioni {
             .any { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_ALARM }
     } catch (e: Exception) { false }
 
-    /**
-     * Al controllo programmato: interviene solo se la sveglia sta davvero suonando.
-     * Se non suona (era l'avviso "sveglia imminente" o un orario sbagliato) riprova per circa 2 minuti,
-     * poi rinuncia e si riprogramma sulla prossima sveglia.
-     */
-    fun alControllo(ctx: Context, tentativo: Int = 0) {
+    /** La sveglia è stata sentita: interviene una sola volta per sveglia (il "rimanda" non fa ripartire tutto). */
+    fun svegliaSentita(ctx: Context) {
         val prefs = Prefs(ctx)
-        val hh = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN)
-        if (svegliaSuona(ctx)) {
-            // una sola volta per sveglia: il "rimanda" non fa ripartire tutto
-            if (System.currentTimeMillis() - prefs.ultimoScatto > 30 * 60_000L) {
-                prefs.ultimoScatto = System.currentTimeMillis()
-                intervieni(ctx)
-                prefs.ultimaSveglia = ora() + " · sveglia sentita: intervento fatto"
-            }
-            programma(ctx); return
+        if (System.currentTimeMillis() - prefs.ultimoScatto > 30 * 60_000L) {
+            prefs.ultimoScatto = System.currentTimeMillis()
+            intervieni(ctx)
+            prefs.ultimaSveglia = ora() + " · sveglia sentita: intervento fatto"
         }
-        if (tentativo < 8) { // 8 tentativi ogni 15 secondi
-            val alarm = ctx.getSystemService(AlarmManager::class.java)
-            val pi = PendingIntent.getBroadcast(ctx, 2,
-                Intent(ctx, SvegliaReceiver::class.java).setAction(RICONTROLLA).putExtra("tentativo", tentativo + 1),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val t = System.currentTimeMillis() + 15_000L
-            if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
-            else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
-            return
-        }
-        val prossima = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
-        prefs.ultimaSveglia = ora() + " · nessuna sveglia suonava (avviso dell'Orologio): ignorato" +
-            (if (prossima != null) ", prossimo controllo alle " + hh.format(prossima) else "")
         programma(ctx)
+    }
+
+    /** Dopo un minuto di ascolto senza suono: era l'avviso dell'Orologio (o un orario sbagliato). */
+    fun nessunaSveglia(ctx: Context) {
+        val prossima = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
+        Prefs(ctx).ultimaSveglia = ora() + " · nessuna sveglia suonava (avviso dell'Orologio): ignorato" +
+            (if (prossima != null) ", prossimo controllo alle " +
+                java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN).format(prossima) else "")
+        programma(ctx)
+    }
+
+    /** Programma il prossimo giro di ascolto, subito dopo quello appena finito. */
+    fun proseguiAscolto(ctx: Context, inizio: Long) {
+        val alarm = ctx.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(ctx, 2,
+            Intent(ctx, SvegliaReceiver::class.java).setAction(RICONTROLLA).putExtra("inizio", inizio),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val t = System.currentTimeMillis() + 1_000L
+        if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
+        else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
     }
 
     /** Le azioni della sveglia: suoneria, vibrazione, Bluetooth e, la mattina, il messaggio WhatsApp. */
