@@ -69,6 +69,16 @@ class Prefs(ctx: Context) {
     var casa: String
         get() = p.getString("casa", "") ?: ""
         set(v) = p.edit().putString("casa", v).apply()
+    /** Opzioni di Notte. */
+    var notteMute: Boolean
+        get() = p.getBoolean("notteMute", true)
+        set(v) = p.edit().putBoolean("notteMute", v).apply()
+    var notteBluetooth: Boolean
+        get() = p.getBoolean("notteBluetooth", true)
+        set(v) = p.edit().putBoolean("notteBluetooth", v).apply()
+    var nottePosizione: Boolean
+        get() = p.getBoolean("nottePosizione", true)
+        set(v) = p.edit().putBoolean("nottePosizione", v).apply()
     var autoMedia: Boolean
         get() = p.getBoolean("autoMedia", true)
         set(v) = p.edit().putBoolean("autoMedia", v).apply()

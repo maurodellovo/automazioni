@@ -27,6 +27,8 @@ object SoloChiamate {
 
     private fun sp(ctx: Context) = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
     fun attiva(ctx: Context) = sp(ctx).getBoolean("attiva", false)
+    /** Vero se questa Notte ha attivato Non disturbare (opzione "notifiche mute"). */
+    fun usaNonDisturbare(ctx: Context) = sp(ctx).getBoolean("dnd", true)
 
     /** Attiva o disattiva; restituisce il messaggio da mostrare. */
     fun cambia(ctx: Context): String = if (attiva(ctx)) {
@@ -36,12 +38,15 @@ object SoloChiamate {
     } else accendi(ctx)
 
     fun accendi(ctx: Context): String {
+        val prefs = Prefs(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (!nm.isNotificationPolicyAccessGranted) return "Serve l'accesso a \"Non disturbare\": aprilo dall'app Automazioni"
-        return try {
+        if (prefs.notteMute && !nm.isNotificationPolicyAccessGranted) return "Serve l'accesso a \"Non disturbare\": aprilo dall'app Automazioni"
+        val esiti = mutableListOf<String>()
+        sp(ctx).edit().putBoolean("attiva", true).putBoolean("dnd", false).putBoolean("btSpento", false).commit()
+        if (prefs.notteMute) try {
             val vecchia = nm.notificationPolicy
             sp(ctx).edit()
-                .putBoolean("attiva", true)
+                .putBoolean("dnd", true)
                 .putInt("cat", vecchia.priorityCategories)
                 .putInt("chiamate", vecchia.priorityCallSenders)
                 .putInt("messaggi", vecchia.priorityMessageSenders)
@@ -57,15 +62,16 @@ object SoloChiamate {
             nm.notificationPolicy = NotificationManager.Policy(cat,
                 NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-            val bt = spegniBluetooth(ctx)
-            // la Posizione si spegne e nessuna automazione la riaccende
-            val pos = if (Azioni.haImpostazioniProtette(ctx)) " · " + Azioni.posizione(ctx, false) else ""
-            aggiornaWidget(ctx)
-            "🌙 Notte: notifiche mute, le chiamate squillano · $bt$pos".also { Prefs(ctx).ultimo = Azioni.ora() + " · " + it }
+            esiti += "notifiche mute, le chiamate squillano"
         } catch (e: Exception) {
-            Log.w(TAG, e); sp(ctx).edit().putBoolean("attiva", false).apply(); aggiornaWidget(ctx)
-            "Non è stato possibile attivare Notte"
+            Log.w(TAG, e); sp(ctx).edit().putBoolean("dnd", false).apply(); esiti += "notifiche: non è stato possibile silenziarle"
         }
+        if (prefs.notteBluetooth) esiti += spegniBluetooth(ctx)
+        // la Posizione si spegne e nessuna automazione la riaccende
+        if (prefs.nottePosizione) esiti += Azioni.posizione(ctx, false)
+        if (esiti.isEmpty()) esiti += "nessuna opzione attiva"
+        aggiornaWidget(ctx)
+        return ("🌙 Notte: " + esiti.joinToString(" · ")).also { prefs.ultimo = Azioni.ora() + " · " + it }
     }
 
     /** Rimette le regole di prima. Con spegniNonDisturbare = true toglie anche Non disturbare. */
@@ -74,7 +80,7 @@ object SoloChiamate {
         if (!s.getBoolean("attiva", false)) { aggiornaWidget(ctx); return "Notte non era attiva" }
         val nm = ctx.getSystemService(NotificationManager::class.java)
         s.edit().putBoolean("attiva", false).commit()
-        try {
+        if (s.getBoolean("dnd", true)) try {
             if (nm.isNotificationPolicyAccessGranted) {
                 nm.notificationPolicy = NotificationManager.Policy(s.getInt("cat", 0), s.getInt("chiamate", 0),
                     s.getInt("messaggi", 0), s.getInt("effetti", 0))
@@ -145,7 +151,7 @@ class SoloChiamateWidget : AppWidgetProvider() {
 /** Se Non disturbare viene spento in altro modo, chiude "Notte" e rimette le regole di prima. */
 class FiltroReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (!SoloChiamate.attiva(ctx)) return
+        if (!SoloChiamate.attiva(ctx) || !SoloChiamate.usaNonDisturbare(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL)
             SoloChiamate.disattiva(ctx, spegniNonDisturbare = false)

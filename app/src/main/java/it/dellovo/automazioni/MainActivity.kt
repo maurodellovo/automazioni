@@ -247,9 +247,21 @@ class MainActivity : Activity() {
         }
         "notte" -> {
             // ---- Notte
-            col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
-                "Spegne il Bluetooth (si riaccende quando Notte finisce, se era acceso) e la Posizione, che resta spenta. " +
-                "Si attiva e disattiva dal widget \"Notte\" o da qui; si disattiva anche quando ti colleghi all'auto.", 13f, alpha = 0.7f))
+            col.addView(testo("Si attiva e disattiva dal widget \"Notte\" o da qui; si disattiva anche quando ti colleghi all'auto.", 13f, alpha = 0.7f))
+            col.addView(testo("Quando attivi Notte", 18f, true).apply { setPadding(0, dp(12), 0, dp(4)) })
+            col.addView(CheckBox(this).apply {
+                text = "Notifiche mute, le chiamate squillano (anche le ripetute)"; isChecked = prefs.notteMute
+                setOnCheckedChangeListener { _, v -> prefs.notteMute = v }
+            })
+            col.addView(CheckBox(this).apply {
+                text = "Spegni il Bluetooth (si riaccende quando Notte finisce, se era acceso)"; isChecked = prefs.notteBluetooth
+                setOnCheckedChangeListener { _, v -> prefs.notteBluetooth = v }
+            })
+            col.addView(CheckBox(this).apply {
+                text = "Spegni la Posizione (resta spenta)" + if (Azioni.haImpostazioniProtette(this@MainActivity)) "" else " – manca il permesso"; isChecked = prefs.nottePosizione
+                setOnCheckedChangeListener { _, v -> prefs.nottePosizione = v }
+            })
+            col.addView(testo("Le chiamate WhatsApp squillano anche con le notifiche mute; sveglie, musica e navigazione funzionano.", 12f, alpha = 0.7f))
             col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🌙 Notte" else "Stato: 🔔 Normale", 15f, true))
             col.addView(bottone(if (SoloChiamate.attiva(this)) "Disattiva" else "Attiva") {
                 Toast.makeText(this, SoloChiamate.cambia(this), Toast.LENGTH_LONG).show(); disegna()
