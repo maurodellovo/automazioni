@@ -136,6 +136,27 @@ object Azioni {
         return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · " + it }
     }
 
+    /**
+     * Non disturbare che lascia passare le chiamate di chiunque (anche quelle delle app come WhatsApp,
+     * che Android tratta come chiamate) e blocca le notifiche; suoneria in sola vibrazione.
+     * Si toglie con la suoneria al massimo (collegamento all'auto, risveglio, luogo con "suoneria normale").
+     */
+    fun notificheMuteChiamateVibrano(ctx: Context): String {
+        if (!haNonDisturbare(ctx)) return "serve l'accesso a Non disturbare"
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val am = ctx.getSystemService(AudioManager::class.java)
+        return try {
+            var cat = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS or NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS
+            if (android.os.Build.VERSION.SDK_INT >= 28) cat = cat or
+                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS or NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA
+            nm.notificationPolicy = NotificationManager.Policy(cat,
+                NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
+            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+            "notifiche mute, chiamate in vibrazione"
+        } catch (e: Exception) { Log.w(TAG, e); "non è stato possibile silenziare le notifiche" }
+    }
+
     /** Toglie silenzioso e "Non disturbare" e porta la suoneria al massimo. */
     fun soloSuoneria(ctx: Context): String {
         val am = ctx.getSystemService(AudioManager::class.java)

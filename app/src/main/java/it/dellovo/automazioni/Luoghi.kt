@@ -22,8 +22,9 @@ import android.util.Log
 object Luoghi {
     private const val TAG = "Luoghi"
     val ELENCO = listOf("casa" to "🏠 Casa", "lavoro" to "💼 Lavoro")
-    /** Suoneria: 0 non toccare, 1 normale al massimo, 2 solo vibrazione, 3 silenzioso. */
-    val SUONERIA = listOf("Non toccare la suoneria", "Suoneria normale al massimo", "Solo vibrazione", "Silenzioso")
+    /** Suoneria: 0 non toccare, 1 normale al massimo, 2 solo vibrazione, 3 silenzioso, 4 notifiche mute e chiamate in vibrazione. */
+    val SUONERIA = listOf("Non toccare la suoneria", "Suoneria normale al massimo", "Solo vibrazione", "Silenzioso",
+        "Notifiche mute, chiamate solo vibrazione (anche WhatsApp)")
 
     class Luogo(ctx: Context, val id: String) {
         private val p = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE)
@@ -109,6 +110,7 @@ object Luoghi {
                 1 -> esiti += Azioni.soloSuoneria(ctx)
                 2 -> { am.ringerMode = AudioManager.RINGER_MODE_VIBRATE; esiti += "solo vibrazione" }
                 3 -> { if (Azioni.haNonDisturbare(ctx)) am.ringerMode = AudioManager.RINGER_MODE_SILENT; esiti += "silenzioso" }
+                4 -> esiti += Azioni.notificheMuteChiamateVibrano(ctx)
             }
         } catch (e: SecurityException) { esiti += "suoneria: serve l'accesso a Non disturbare" }
         if (l.btOff) esiti += spegniBluetooth(ctx)
