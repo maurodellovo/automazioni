@@ -134,13 +134,11 @@ class MainActivity : Activity() {
         ult.addView(TextView(this).apply { text = prefs.ultimo.ifEmpty { "Nessuno ancora" }; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
         col.addView(ult)
         val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
-        riga(col, "⏰", "Sveglia", when { !prefs.sveglia -> "Spenta"; prossima == null -> "Nessuna sveglia impostata"; else -> "Prossima: " + Azioni.ora(prossima) },
-            if (prefs.sveglia) "ON" else "OFF", prefs.sveglia, "sveglia")
         val az = listOfNotNull("media".takeIf { prefs.autoMedia }, "suoneria".takeIf { prefs.autoSuoneria }, "vibrazione".takeIf { prefs.autoVibrazione })
         riga(col, "🚗", "Auto", if (!prefs.auto) "Spenta" else if (prefs.dispositivi.isEmpty()) "Scegli il Bluetooth dell'auto" else az.joinToString(", ").replaceFirstChar { it.uppercase() },
             if (prefs.auto) "ON" else "OFF", prefs.auto, "auto")
         val notte = SoloChiamate.attiva(this)
-        riga(col, "🌙", "Notte", if (notte) "Attiva: notifiche mute" else "Spenta", if (notte) "ON" else "OFF", notte, "notte")
+        riga(col, "🌙", "Notte", if (notte) "Attiva: notifiche mute" else if (prefs.sveglia) "Spenta · al risveglio: azioni del mattino" else "Spenta", if (notte) "ON" else "OFF", notte, "notte")
         riga(col, "🏠", "Casa", prefs.casa.ifBlank { "Indirizzo da inserire" }, null, false, "casa")
         val aggOk = prefs.aggAttivo && prefs.ghToken.isNotBlank()
         riga(col, "🔄", "Aggiornamenti", when { !prefs.aggAttivo -> "Spenti"; prefs.ghToken.isBlank() -> "Manca il token GitHub"; prefs.aggProssimo > 0 -> "Prossimo: " + Azioni.ora(prefs.aggProssimo); else -> "" },
@@ -153,7 +151,7 @@ class MainActivity : Activity() {
     private fun disegna() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(24), dp(18), dp(32)) }
         if (pagina != "home") {
-            val titoli = mapOf("sveglia" to "⏰ Sveglia", "auto" to "🚗 Auto", "notte" to "🌙 Notte", "casa" to "🏠 Casa", "aggiornamenti" to "🔄 Aggiornamenti", "permessi" to "Permessi")
+            val titoli = mapOf("auto" to "🚗 Auto", "notte" to "🌙 Notte", "casa" to "🏠 Casa", "aggiornamenti" to "🔄 Aggiornamenti", "permessi" to "Permessi")
             col.addView(TextView(this).apply {
                 text = "‹  Automazioni"; textSize = 16f; setTextColor(ORO); setPadding(0, dp(4), 0, dp(10))
                 setOnClickListener { pagina = "home"; disegna() }
@@ -250,21 +248,16 @@ class MainActivity : Activity() {
         "notte" -> {
             // ---- Notte
             col.addView(testo("Notifiche mute, le chiamate squillano (anche le ripetute); sveglie, musica e navigazione funzionano. " +
-                "Spegne anche il Bluetooth, che si riaccende quando Notte finisce (se era acceso), e la Posizione, che resta spenta. " +
-                "Si attiva e disattiva dal widget \"Notte\" (tieni premuto sulla Home → Widget → Automazioni) o da qui. " +
-                "Si disattiva anche quando interviene l'automazione della sveglia o quando ti colleghi all'auto. Le chiamate WhatsApp restano mute, " +
-                "a meno di aggiungere WhatsApp alle eccezioni di Non disturbare nelle impostazioni del telefono.", 13f, alpha = 0.7f))
+                "Spegne il Bluetooth (si riaccende quando Notte finisce, se era acceso) e la Posizione, che resta spenta. " +
+                "Si attiva e disattiva dal widget \"Notte\" o da qui; si disattiva anche quando ti colleghi all'auto.", 13f, alpha = 0.7f))
             col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🌙 Notte" else "Stato: 🔔 Normale", 15f, true))
             col.addView(bottone(if (SoloChiamate.attiva(this)) "Disattiva" else "Attiva") {
                 Toast.makeText(this, SoloChiamate.cambia(this), Toast.LENGTH_LONG).show(); disegna()
             })
-
-        }
-        "sveglia" -> {
-            // ---- Regola sveglia
+            col.addView(testo("Al risveglio", 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
             col.addView(Switch(this).apply {
-                text = "Attiva"; isChecked = prefs.sveglia; setTypeface(typeface, Typeface.BOLD)
-                setOnCheckedChangeListener { _, v -> prefs.sveglia = v; Azioni.programma(this@MainActivity); disegna() }
+                text = "Quando disattivi Notte (al risveglio)"; isChecked = prefs.sveglia; setTypeface(typeface, Typeface.BOLD)
+                setOnCheckedChangeListener { _, v -> prefs.sveglia = v; disegna() }
             })
             if (prefs.sveglia) {
                 col.addView(CheckBox(this).apply {
@@ -280,19 +273,12 @@ class MainActivity : Activity() {
                     setOnCheckedChangeListener { _, v -> prefs.svBluetooth = v }
                 })
                 col.addView(CheckBox(this).apply {
-                    text = "Al primo sblocco apri WhatsApp con un messaggio"; isChecked = prefs.waAttivo
+                    text = "Apri WhatsApp con un messaggio pronto"; isChecked = prefs.waAttivo
                     setOnCheckedChangeListener { _, v -> prefs.waAttivo = v; disegna() }
                 })
                 if (prefs.waAttivo) whatsapp(col)
             }
-            val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
-            col.addView(testo(when {
-                !prefs.sveglia -> "Disattivata"
-                prossima == null -> "Nessuna sveglia impostata nel telefono"
-                else -> "Prossimo controllo: ${Azioni.ora(prossima)}" + (chiSveglia()?.let { " (orario comunicato da: $it)" } ?: "") +
-                    ".\nIntervengo solo se in quel momento la sveglia sta davvero suonando: l'avviso \"sveglia imminente\" di Xiaomi viene ignorato."
-            } + (if (prefs.ultimaSveglia.isNotEmpty()) "\nUltimo controllo: ${prefs.ultimaSveglia}" else ""), 14f, alpha = 0.8f))
-            col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
+            col.addView(bottone("Prova le azioni del risveglio") { Toast.makeText(this, Azioni.fineNotte(this).ifEmpty { "Azioni del risveglio spente" }, Toast.LENGTH_LONG).show(); disegna() })
 
         }
         "auto" -> {
@@ -428,7 +414,7 @@ class MainActivity : Activity() {
         box.addView(riga)
         box.addView(testo("Messaggio (anche con emoji)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.waTesto, "Buongiorno 😘", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) { prefs.waTesto = it })
-        box.addView(testo("Solo per la sveglia del mattino: se suona prima delle ore", 13f, alpha = 0.8f))
+        box.addView(testo("Solo la mattina: se disattivi Notte prima delle ore", 13f, alpha = 0.8f))
         box.addView(campo(prefs.waEntroOra.toString(), "10", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 1..24 }?.let { prefs.waEntroOra = it } })
         box.addView(testo("Giorni", 13f, alpha = 0.8f))
         val giorni = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -440,13 +426,9 @@ class MainActivity : Activity() {
             })
         }
         box.addView(giorni)
-        box.addView(testo("Dopo la sveglia una piccola notifica silenziosa resta finché non sblocchi (al massimo 2 ore). Il messaggio lo invii tu premendo Invia.", 12f, alpha = 0.7f))
+        box.addView(testo("Quando disattivi Notte si apre WhatsApp con il messaggio già scritto: lo invii tu premendo Invia.", 12f, alpha = 0.7f))
         box.addView(bottone("Prova: apri il messaggio ora") {
             try { startActivity(AttesaSblocco.intentWhatsApp(this)) } catch (e: Exception) { Toast.makeText(this, "WhatsApp non trovato", Toast.LENGTH_LONG).show() }
-        })
-        box.addView(bottone("Prova: blocca e sblocca il telefono") {
-            AttesaSblocco.avvia(this)
-            Toast.makeText(this, "Ora blocca lo schermo e sbloccalo: deve aprirsi WhatsApp", Toast.LENGTH_LONG).show()
         })
         col.addView(box)
     }

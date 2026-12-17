@@ -21,7 +21,7 @@ class SvegliaReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             // all'orario della sveglia: ascolto con un servizio in primo piano (non risente di Doze)
-            Azioni.SCATTA -> AscoltoSveglia.avvia(ctx)
+            Azioni.SCATTA -> Azioni.programma(ctx) // residuo di versioni precedenti: non fa più nulla
             // metodo di riserva a giri, usato solo se il servizio non può partire
             Azioni.RICONTROLLA -> {
                 val inizio = intent.getLongExtra("inizio", System.currentTimeMillis())

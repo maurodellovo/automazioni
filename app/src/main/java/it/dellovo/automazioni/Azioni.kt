@@ -220,16 +220,29 @@ object Azioni {
      * "sveglia imminente" (un'ora prima): al controllo si verifica se è così e si rimanda.
      */
     fun programma(ctx: Context) {
+        // l'ascolto della sveglia non c'è più: le azioni del mattino partono quando si disattiva Notte.
+        // Qui si cancella soltanto un eventuale controllo rimasto programmato da versioni precedenti.
         val alarm = ctx.getSystemService(AlarmManager::class.java)
-        val pi = PendingIntent.getBroadcast(ctx, 1, Intent(ctx, SvegliaReceiver::class.java).setAction(SCATTA),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        alarm.cancel(pi)
+        alarm.cancel(PendingIntent.getBroadcast(ctx, 1, Intent(ctx, SvegliaReceiver::class.java).setAction(SCATTA),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        Prefs(ctx).programmato = 0
+    }
+
+    /**
+     * Quando disattivi Notte (widget o app): suoneria, vibrazione, Bluetooth secondo le opzioni e,
+     * la mattina nei giorni scelti, apre WhatsApp con il messaggio pronto (lo invii tu).
+     */
+    fun fineNotte(ctx: Context): String {
         val prefs = Prefs(ctx)
-        val prossima = alarm.nextAlarmClock?.triggerTime
-        if (!prefs.sveglia || prossima == null || prossima <= System.currentTimeMillis()) { prefs.programmato = 0; return }
-        if (puoSveglieEsatte(ctx)) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
-        else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prossima, pi)
-        prefs.programmato = prossima
+        if (!prefs.sveglia) return ""
+        val esiti = mutableListOf(suoneriaAlMassimo(ctx))
+        val adesso = java.util.Calendar.getInstance()
+        val oggi = adesso.get(java.util.Calendar.DAY_OF_WEEK).toString()
+        if (prefs.waAttivo && oggi in prefs.waGiorni && adesso.get(java.util.Calendar.HOUR_OF_DAY) < prefs.waEntroOra) {
+            esiti += try { ctx.startActivity(AttesaSblocco.intentWhatsApp(ctx)); "WhatsApp aperto" }
+            catch (e: Exception) { Log.w(TAG, e); AttesaSblocco.notificaMessaggio(ctx); "messaggio WhatsApp in notifica" }
+        }
+        return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · Fine notte: " + it }
     }
 
     /** Vero se in questo momento qualche app sta suonando con l'audio "sveglia" (la sveglia vera, non l'avviso). */
