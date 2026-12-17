@@ -261,7 +261,7 @@ class MainActivity : Activity() {
                 text = "Spegni la Posizione (resta spenta)" + if (Azioni.haImpostazioniProtette(this@MainActivity)) "" else " – manca il permesso"; isChecked = prefs.nottePosizione
                 setOnCheckedChangeListener { _, v -> prefs.nottePosizione = v }
             })
-            col.addView(testo("Le chiamate WhatsApp squillano anche con le notifiche mute; sveglie, musica e navigazione funzionano.", 12f, alpha = 0.7f))
+            col.addView(testo("Con le notifiche mute sveglie, musica e navigazione funzionano normalmente.", 12f, alpha = 0.7f))
             col.addView(testo(if (SoloChiamate.attiva(this)) "Stato: 🌙 Notte" else "Stato: 🔔 Normale", 15f, true))
             col.addView(bottone(if (SoloChiamate.attiva(this)) "Disattiva" else "Attiva") {
                 Toast.makeText(this, SoloChiamate.cambia(this), Toast.LENGTH_LONG).show(); disegna()
