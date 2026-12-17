@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -52,11 +55,13 @@
         <!-- Attesa del primo sblocco dopo la sveglia per aprire WhatsApp -->
         <service android:name=".AttesaSblocco" android:exported="false" />
         <service android:name=".AscoltoSveglia" android:exported="false" />
+        <service android:name=".ParcheggioService" android:exported="false" />
 
         <!-- Bluetooth: collegamento di un dispositivo -->
         <receiver android:name=".BluetoothReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
 

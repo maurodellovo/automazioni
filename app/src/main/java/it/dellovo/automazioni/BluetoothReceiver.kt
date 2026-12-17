@@ -8,16 +8,21 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 
-/** Quando si collega il Bluetooth dell'auto: volume media al massimo, più suoneria al massimo e vibrazione se attive. */
+/** Bluetooth dell'auto: al collegamento le azioni dell'auto, allo scollegamento la ricerca del luogo (Casa, Lavoro). */
 class BluetoothReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val prefs = Prefs(ctx)
-        if (!prefs.auto) return
         val dev: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33)
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
         else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
         val indirizzo = try { dev?.address } catch (e: SecurityException) { null } ?: return
         if (indirizzo !in prefs.dispositivi) return
+        if (intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+            // sceso dall'auto: capisce dove sei e fa le azioni del luogo
+            if (prefs.luoghiAttivo) ParcheggioService.avvia(ctx)
+            return
+        }
+        if (!prefs.auto) return
         Azioni.azioniAuto(ctx)
         if (!prefs.autoMedia) return
         // l'autoradio a volte reimposta il volume appena si collega l'audio: si ripete dopo qualche secondo

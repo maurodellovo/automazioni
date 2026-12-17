@@ -69,6 +69,10 @@ class Prefs(ctx: Context) {
     var casa: String
         get() = p.getString("casa", "") ?: ""
         set(v) = p.edit().putString("casa", v).apply()
+    /** Luoghi: allo scollegamento dall'auto capisce se sei a Casa o al Lavoro. */
+    var luoghiAttivo: Boolean
+        get() = p.getBoolean("luoghiAttivo", false)
+        set(v) = p.edit().putBoolean("luoghiAttivo", v).apply()
     /** Opzioni di Notte. */
     var notteAbilitata: Boolean
         get() = p.getBoolean("notteAbilitata", true)

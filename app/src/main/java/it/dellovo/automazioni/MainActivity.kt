@@ -23,6 +23,8 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.text.Editable
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -101,6 +103,7 @@ class MainActivity : Activity() {
         if (prefs.waAttivo && !Settings.canDrawOverlays(this)) m += "Mostra sopra altre app"
         if (!batteriaOk()) m += "Batteria"
         if (!Azioni.haImpostazioniProtette(this)) m += "Impostazioni protette"
+        if (prefs.luoghiAttivo && !Luoghi.haPosizioneSempre(this)) m += "Posizione sempre"
         return m
     }
 
@@ -141,6 +144,9 @@ class MainActivity : Activity() {
         riga(col, "🌙", "Notte", when { !prefs.notteAbilitata -> "Funzione disattivata"; notte -> "Attiva"; prefs.sveglia -> "Spenta · al risveglio: azioni del mattino"; else -> "Spenta" },
             if (notte) "ON" else "OFF", notte, "notte")
         riga(col, "🏠", "Casa", prefs.casa.ifBlank { "Indirizzo da inserire" }, null, false, "casa")
+        val nLuoghi = Luoghi.ELENCO.count { Luoghi.luogo(this, it.first).impostato }
+        riga(col, "📍", "Luoghi", if (!prefs.luoghiAttivo) "Spenti" else if (nLuoghi == 0) "Imposta Casa e Lavoro" else Luoghi.ultimo(this).ifEmpty { "Quando scendi dall'auto" },
+            if (prefs.luoghiAttivo) "ON" else "OFF", prefs.luoghiAttivo, "luoghi")
         val aggOk = prefs.aggAttivo && prefs.ghToken.isNotBlank()
         riga(col, "🔄", "Aggiornamenti", when { !prefs.aggAttivo -> "Spenti"; prefs.ghToken.isBlank() -> "Manca il token GitHub"; prefs.aggProssimo > 0 -> "Prossimo: " + Azioni.ora(prefs.aggProssimo); else -> "" },
             if (aggOk) "ON" else "OFF", aggOk, "aggiornamenti")
@@ -152,7 +158,7 @@ class MainActivity : Activity() {
     private fun disegna() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(24), dp(18), dp(32)) }
         if (pagina != "home") {
-            val titoli = mapOf("auto" to "🚗 Auto", "notte" to "🌙 Notte", "casa" to "🏠 Casa", "aggiornamenti" to "🔄 Aggiornamenti", "permessi" to "Permessi")
+            val titoli = mapOf("auto" to "🚗 Auto", "notte" to "🌙 Notte", "casa" to "🏠 Casa", "luoghi" to "📍 Luoghi", "aggiornamenti" to "🔄 Aggiornamenti", "permessi" to "Permessi")
             col.addView(TextView(this).apply {
                 text = "‹  Automazioni"; textSize = 16f; setTextColor(ORO); setPadding(0, dp(4), 0, dp(10))
                 setOnClickListener { pagina = "home"; disegna() }
@@ -304,6 +310,7 @@ class MainActivity : Activity() {
 
             } else col.addView(testo("Disattivata: il widget Notte non fa nulla.", 14f, alpha = 0.7f))
         }
+        "luoghi" -> paginaLuoghi(col)
         "auto" -> {
             // ---- Regola auto
             col.addView(Switch(this).apply {
@@ -354,6 +361,98 @@ class MainActivity : Activity() {
         scroller = ScrollView(this).apply { addView(col); isFillViewport = true; setBackgroundColor(0xFF111111.toInt()) }
         setContentView(scroller)
         scroller?.post { scroller?.scrollTo(0, y) }
+    }
+
+    private fun paginaLuoghi(col: LinearLayout) {
+        col.addView(Switch(this).apply {
+            text = "Quando scendi dall'auto, capisci dove sei"; isChecked = prefs.luoghiAttivo; setTypeface(typeface, Typeface.BOLD)
+            setOnCheckedChangeListener { _, v -> prefs.luoghiAttivo = v; disegna() }
+        })
+        col.addView(testo("Quando il telefono si scollega dal Bluetooth dell'auto, Automazioni accende per poco la Posizione, " +
+            "capisce dove sei e, se sei a Casa o al Lavoro, fa le azioni scelte qui sotto. Poi rispegne la Posizione, se era spenta. " +
+            "I luoghi restano solo su questo telefono.", 13f, alpha = 0.7f))
+        if (!prefs.luoghiAttivo) return
+        if (!Luoghi.haPosizioneSempre(this)) {
+            col.addView(testo("⚠️ Serve il permesso \"Posizione: consenti sempre\"", 15f, true))
+            col.addView(bottone("Dai il permesso") {
+                if (!Luoghi.haPosizione(this)) requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION), 90)
+                else if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    Toast.makeText(this, "Scegli \"Consenti sempre\"", Toast.LENGTH_LONG).show()
+                    requestPermissions(arrayOf(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION), 91)
+                }
+            })
+        }
+        if (Luoghi.ultimo(this).isNotEmpty()) col.addView(testo("Ultimo: " + Luoghi.ultimo(this), 14f, alpha = 0.85f))
+        for ((id, nome) in Luoghi.ELENCO) luogoBox(col, id, nome)
+        col.addView(bottone("Prova ora: dove sono?") {
+            Toast.makeText(this, "Cerco dove sei…", Toast.LENGTH_SHORT).show()
+            Luoghi.cercaPosizione(this, 60_000L) { loc ->
+                val l = loc
+                val msg = if (l == null) "Posizione non trovata" else {
+                    val vicini = Luoghi.ELENCO.mapNotNull { (id, n) -> val x = Luoghi.luogo(this, id); if (!x.impostato) null else {
+                        val d = FloatArray(1); android.location.Location.distanceBetween(l.latitude, l.longitude, x.lat, x.lon, d); "$n a ${d[0].toInt()} m" } }
+                    if (vicini.isEmpty()) "Posizione trovata (precisione ${l.accuracy.toInt()} m)" else vicini.joinToString(" · ")
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        })
+    }
+
+    private fun luogoBox(col: LinearLayout, id: String, nome: String) {
+        val l = Luoghi.luogo(this, id)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12)); background = scheda()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+        }
+        box.addView(Switch(this).apply {
+            text = nome; textSize = 18f; isChecked = l.attivo; setTypeface(typeface, Typeface.BOLD); setTextColor(ORO)
+            setOnCheckedChangeListener { _, v -> l.attivo = v; disegna() }
+        })
+        box.addView(testo(if (l.impostato) "Posizione salvata · raggio ${l.raggio} m" else "Posizione non impostata", 14f, alpha = 0.85f))
+        val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        r1.addView(bottone("Sono qui adesso") {
+            Toast.makeText(this, "Cerco dove sei…", Toast.LENGTH_SHORT).show()
+            Luoghi.cercaPosizione(this, 60_000L) { loc ->
+                if (loc == null) Toast.makeText(this, "Posizione non trovata: riprova all'aperto", Toast.LENGTH_LONG).show()
+                else { l.lat = loc.latitude; l.lon = loc.longitude; Toast.makeText(this, "$nome salvato (precisione ${loc.accuracy.toInt()} m)", Toast.LENGTH_LONG).show() }
+                disegna()
+            }
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        r1.addView(bottone("Da indirizzo") {
+            val campo = EditText(this).apply { hint = "Via, numero, città"; if (id == "casa") setText(prefs.casa) }
+            android.app.AlertDialog.Builder(this).setTitle(nome).setView(campo)
+                .setPositiveButton("Cerca") { _, _ ->
+                    val testoInd = campo.text.toString()
+                    Thread {
+                        val ris = try { @Suppress("DEPRECATION") android.location.Geocoder(this).getFromLocationName(testoInd, 1)?.firstOrNull() } catch (e: Exception) { null }
+                        runOnUiThread {
+                            if (ris == null) Toast.makeText(this, "Indirizzo non trovato", Toast.LENGTH_LONG).show()
+                            else { l.lat = ris.latitude; l.lon = ris.longitude; Toast.makeText(this, "$nome salvato", Toast.LENGTH_LONG).show() }
+                            disegna()
+                        }
+                    }.start()
+                }.setNegativeButton("Annulla", null).show()
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        box.addView(r1)
+        box.addView(testo("Raggio in metri", 13f, alpha = 0.8f))
+        box.addView(campo(l.raggio.toString(), "150", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 30..2000 }?.let { l.raggio = it } })
+        box.addView(testo("Quando arrivi", 15f, true).apply { setPadding(0, dp(8), 0, 0) })
+        val gruppo = RadioGroup(this)
+        Luoghi.SUONERIA.forEachIndexed { i, t -> gruppo.addView(RadioButton(this).apply { text = t; this.id = 1000 + i; isChecked = l.suoneria == i }) }
+        gruppo.setOnCheckedChangeListener { _, cid -> l.suoneria = cid - 1000 }
+        box.addView(gruppo)
+        box.addView(CheckBox(this).apply { text = "Spegni il Bluetooth"; isChecked = l.btOff; setOnCheckedChangeListener { _, v -> l.btOff = v } })
+        box.addView(CheckBox(this).apply { text = "Attiva Notte"; isChecked = l.notte; setOnCheckedChangeListener { _, v -> l.notte = v } })
+        box.addView(CheckBox(this).apply { text = "Apri WhatsApp con un messaggio pronto"; isChecked = l.wa; setOnCheckedChangeListener { _, v -> l.wa = v; disegna() } })
+        if (l.wa) {
+            box.addView(testo(if (l.waNumero.isBlank()) "Contatto: nessuno (sceglierai in WhatsApp)" else "Contatto: ${l.waNome.ifBlank { l.waNumero }}", 13f, alpha = 0.85f))
+            box.addView(bottone("Scegli dalla rubrica") {
+                try { startActivityForResult(Intent(Intent.ACTION_PICK).setType(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE), if (id == "casa") 78 else 79) }
+                catch (e: Exception) { Toast.makeText(this, "Rubrica non disponibile", Toast.LENGTH_LONG).show() }
+            })
+            box.addView(campo(l.waTesto, "Sono arrivato", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) { l.waTesto = it })
+        }
+        col.addView(box)
     }
 
     /** Riquadro di un'app: orari (tocco per togliere, + per aggiungere) e giorni della settimana. */
@@ -448,6 +547,16 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
+        if (resultCode == RESULT_OK && uri != null && (requestCode == 78 || requestCode == 79)) {
+            val l = Luoghi.luogo(this, if (requestCode == 78) "casa" else "lavoro")
+            try {
+                contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) { l.waNumero = c.getString(0) ?: ""; l.waNome = c.getString(1) ?: "" }
+                }
+            } catch (e: Exception) { Toast.makeText(this, "Non riesco a leggere il contatto", Toast.LENGTH_LONG).show() }
+            disegna(); return
+        }
         if (requestCode != 77 || resultCode != RESULT_OK || uri == null) return
         // la rubrica dà accesso solo al contatto scelto: non serve il permesso di leggere tutti i contatti
         try {
