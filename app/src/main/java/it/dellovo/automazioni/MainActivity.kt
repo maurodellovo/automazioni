@@ -84,6 +84,14 @@ class MainActivity : Activity() {
     private fun scheda() = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF1C1C1C.toInt()); cornerRadius = dp(16).toFloat() }
 
     /** Permessi che mancano (nome). */
+    /** Nome dell'app che ha comunicato ad Android la "prossima sveglia". */
+    private fun chiSveglia(): String? = try {
+        val pkg = getSystemService(AlarmManager::class.java).nextAlarmClock?.showIntent?.creatorPackage
+        if (pkg == null) null else try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) { pkg }
+    } catch (e: Exception) { null }
+
     private fun permessiMancanti(): List<String> {
         val m = mutableListOf<String>()
         if (!Azioni.puoSveglieEsatte(this)) m += "Sveglie e promemoria"
@@ -281,7 +289,8 @@ class MainActivity : Activity() {
             col.addView(testo(when {
                 !prefs.sveglia -> "Disattivata"
                 prossima == null -> "Nessuna sveglia impostata nel telefono"
-                else -> "Prossimo controllo: ${Azioni.ora(prossima)}.\nIntervengo solo se in quel momento la sveglia sta davvero suonando: l'avviso \"sveglia imminente\" di Xiaomi viene ignorato."
+                else -> "Prossimo controllo: ${Azioni.ora(prossima)}" + (chiSveglia()?.let { " (orario comunicato da: $it)" } ?: "") +
+                    ".\nIntervengo solo se in quel momento la sveglia sta davvero suonando: l'avviso \"sveglia imminente\" di Xiaomi viene ignorato."
             } + (if (prefs.ultimaSveglia.isNotEmpty()) "\nUltimo controllo: ${prefs.ultimaSveglia}" else ""), 14f, alpha = 0.8f))
             col.addView(bottone("Prova ora") { Toast.makeText(this, Azioni.suoneriaAlMassimo(this), Toast.LENGTH_LONG).show(); disegna() })
 
