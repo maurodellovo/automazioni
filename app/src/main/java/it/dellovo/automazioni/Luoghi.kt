@@ -35,6 +35,7 @@ object Luoghi {
         var cambiaSuoni: Boolean get() = p.getBoolean(k("cambiaSuoni"), vecchia != 0); set(v) = p.edit().putBoolean(k("cambiaSuoni"), v).apply()
         var chiamate: Int get() = p.getInt(k("chiamate"), when (vecchia) { 2 -> 1; 3 -> 2; 4 -> 1; else -> 0 }); set(v) = p.edit().putInt(k("chiamate"), v).apply()
         var notifiche: Int get() = p.getInt(k("notifiche"), when (vecchia) { 2 -> 1; 3 -> 2; 4 -> 2; else -> 0 }); set(v) = p.edit().putInt(k("notifiche"), v).apply()
+        var posOff: Boolean get() = p.getBoolean(k("posOff"), false); set(v) = p.edit().putBoolean(k("posOff"), v).apply()
         var btOff: Boolean get() = p.getBoolean(k("btOff"), false); set(v) = p.edit().putBoolean(k("btOff"), v).apply()
         var notte: Boolean get() = p.getBoolean(k("notte"), false); set(v) = p.edit().putBoolean(k("notte"), v).apply()
         var wa: Boolean get() = p.getBoolean(k("wa"), false); set(v) = p.edit().putBoolean(k("wa"), v).apply()
@@ -105,6 +106,8 @@ object Luoghi {
         val nome = ELENCO.first { it.first == id }.second
         val esiti = mutableListOf<String>()
         if (l.cambiaSuoni) esiti += Audio.applica(ctx, l.chiamate, l.notifiche, volumeMax = true)
+        // la Posizione si rispegne comunque se prima era spenta; con questa opzione si spegne anche se era accesa
+        if (l.posOff && Azioni.posizioneAccesa(ctx)) esiti += Azioni.posizione(ctx, false)
         val testo = "$nome (${dist.toInt()} m)" + if (esiti.isEmpty()) "" else ": " + esiti.joinToString(" · ")
         scriviUltimo(ctx, Azioni.ora() + " · " + testo)
         Prefs(ctx).ultimo = Azioni.ora() + " · Arrivo: " + testo

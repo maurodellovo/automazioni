@@ -463,6 +463,10 @@ class MainActivity : Activity() {
         box.addView(testo("Quando arrivi", 15f, true).apply { setPadding(0, dp(8), 0, 0) })
         box.addView(CheckBox(this).apply { text = "Cambia suoni di chiamate e notifiche"; isChecked = l.cambiaSuoni; setOnCheckedChangeListener { _, v -> l.cambiaSuoni = v; disegna() } })
         if (l.cambiaSuoni) sceltaAudio(box, l.chiamate, l.notifiche) { c, n -> l.chiamate = c; l.notifiche = n }
+        box.addView(CheckBox(this).apply {
+            text = "Spegni la Posizione (anche se era accesa)"; isChecked = l.posOff
+            setOnCheckedChangeListener { _, v -> l.posOff = v }
+        })
         col.addView(box)
     }
 
