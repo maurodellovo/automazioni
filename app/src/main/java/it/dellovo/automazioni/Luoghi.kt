@@ -22,10 +22,6 @@ import android.util.Log
 object Luoghi {
     private const val TAG = "Luoghi"
     val ELENCO = listOf("casa" to "🏠 Casa", "lavoro" to "💼 Lavoro")
-    /** Suoneria: 0 non toccare, 1 normale al massimo, 2 solo vibrazione, 3 silenzioso, 4 notifiche mute e chiamate in vibrazione. */
-    val SUONERIA = listOf("Non toccare la suoneria", "Suoneria normale al massimo", "Solo vibrazione", "Silenzioso",
-        "Notifiche mute, chiamate solo vibrazione (anche WhatsApp)")
-
     class Luogo(ctx: Context, val id: String) {
         private val p = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE)
         private fun k(n: String) = "${id}_$n"
@@ -34,7 +30,11 @@ object Luoghi {
         var lon: Double get() = p.getString(k("lon"), "")?.toDoubleOrNull() ?: Double.NaN; set(v) = p.edit().putString(k("lon"), v.toString()).apply()
         val impostato get() = !lat.isNaN() && !lon.isNaN()
         var raggio: Int get() = p.getInt(k("raggio"), 150); set(v) = p.edit().putInt(k("raggio"), v).apply()
-        var suoneria: Int get() = p.getInt(k("suoneria"), 0); set(v) = p.edit().putInt(k("suoneria"), v).apply()
+        /** Vecchia scelta unica (0 non toccare, 1 normale, 2 vibrazione, 3 silenzioso, 4 notifiche mute + chiamate vibrazione). */
+        private val vecchia get() = p.getInt(k("suoneria"), 0)
+        var cambiaSuoni: Boolean get() = p.getBoolean(k("cambiaSuoni"), vecchia != 0); set(v) = p.edit().putBoolean(k("cambiaSuoni"), v).apply()
+        var chiamate: Int get() = p.getInt(k("chiamate"), when (vecchia) { 2 -> 1; 3 -> 2; 4 -> 1; else -> 0 }); set(v) = p.edit().putInt(k("chiamate"), v).apply()
+        var notifiche: Int get() = p.getInt(k("notifiche"), when (vecchia) { 2 -> 1; 3 -> 2; 4 -> 2; else -> 0 }); set(v) = p.edit().putInt(k("notifiche"), v).apply()
         var btOff: Boolean get() = p.getBoolean(k("btOff"), false); set(v) = p.edit().putBoolean(k("btOff"), v).apply()
         var notte: Boolean get() = p.getBoolean(k("notte"), false); set(v) = p.edit().putBoolean(k("notte"), v).apply()
         var wa: Boolean get() = p.getBoolean(k("wa"), false); set(v) = p.edit().putBoolean(k("wa"), v).apply()
@@ -104,15 +104,7 @@ object Luoghi {
         val l = luogo(ctx, id)
         val nome = ELENCO.first { it.first == id }.second
         val esiti = mutableListOf<String>()
-        val am = ctx.getSystemService(AudioManager::class.java)
-        try {
-            when (l.suoneria) {
-                1 -> esiti += Azioni.soloSuoneria(ctx)
-                2 -> { am.ringerMode = AudioManager.RINGER_MODE_VIBRATE; esiti += "solo vibrazione" }
-                3 -> { if (Azioni.haNonDisturbare(ctx)) am.ringerMode = AudioManager.RINGER_MODE_SILENT; esiti += "silenzioso" }
-                4 -> esiti += Azioni.notificheMuteChiamateVibrano(ctx)
-            }
-        } catch (e: SecurityException) { esiti += "suoneria: serve l'accesso a Non disturbare" }
+        if (l.cambiaSuoni) esiti += Audio.applica(ctx, l.chiamate, l.notifiche, volumeMax = true)
         if (l.btOff) esiti += spegniBluetooth(ctx)
         if (l.notte && Prefs(ctx).notteAbilitata && !SoloChiamate.attiva(ctx)) esiti += SoloChiamate.accendi(ctx)
         if (l.wa) esiti += try { ctx.startActivity(intentWhatsApp(ctx, l.waNumero, l.waTesto)); "WhatsApp aperto" }

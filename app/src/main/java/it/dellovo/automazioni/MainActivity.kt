@@ -266,9 +266,10 @@ class MainActivity : Activity() {
             col.addView(testo("Si attiva e disattiva dal widget \"Notte\" o da qui; si disattiva anche quando ti colleghi all'auto.", 13f, alpha = 0.7f))
             col.addView(testo("Quando attivi Notte", 18f, true).apply { setPadding(0, dp(12), 0, dp(4)) })
             col.addView(CheckBox(this).apply {
-                text = "Notifiche mute, le chiamate squillano (anche le ripetute)"; isChecked = prefs.notteMute
-                setOnCheckedChangeListener { _, v -> prefs.notteMute = v }
+                text = "Cambia suoni di chiamate e notifiche"; isChecked = prefs.notteMute
+                setOnCheckedChangeListener { _, v -> prefs.notteMute = v; disegna() }
             })
+            if (prefs.notteMute) sceltaAudio(col, prefs.notteChiamate, prefs.notteNotifiche) { c, n -> prefs.notteChiamate = c; prefs.notteNotifiche = n }
             col.addView(CheckBox(this).apply {
                 text = "Spegni il Bluetooth (si riaccende quando Notte finisce, se era acceso)"; isChecked = prefs.notteBluetooth
                 setOnCheckedChangeListener { _, v -> prefs.notteBluetooth = v }
@@ -363,6 +364,29 @@ class MainActivity : Activity() {
         scroller?.post { scroller?.scrollTo(0, y) }
     }
 
+    /** Due scelte: chiamate (telefono e WhatsApp) e notifiche; le coppie impossibili vengono aggiustate. */
+    private fun sceltaAudio(col: LinearLayout, chiamate: Int, notifiche: Int, salva: (Int, Int) -> Unit) {
+        fun gruppo(titolo: String, voci: List<String>, scelta: Int, base: Int, cambia: (Int) -> Unit) {
+            col.addView(testo(titolo, 14f, true).apply { setPadding(dp(8), dp(6), 0, 0) })
+            val g = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL; setPadding(dp(4), 0, 0, 0) }
+            voci.forEachIndexed { i, t -> g.addView(RadioButton(this).apply { text = t; id = base + i; isChecked = scelta == i; textSize = 14f }) }
+            g.setOnCheckedChangeListener { _, cid -> cambia(cid - base) }
+            col.addView(g)
+        }
+        gruppo("Chiamate (telefono e WhatsApp)", Audio.CHIAMATE, chiamate, 2000) { c ->
+            val (nc, nn) = Audio.aggiusta(c, notifiche, true); salva(nc, nn)
+            if (nn != notifiche) Toast.makeText(this, "Notifiche adattate: suoneria e notifiche hanno lo stesso volume", Toast.LENGTH_LONG).show()
+            disegna()
+        }
+        gruppo("Notifiche e messaggi (anche WhatsApp)", Audio.NOTIFICHE, notifiche, 3000) { n ->
+            val (nc, nn) = Audio.aggiusta(chiamate, n, false); salva(nc, nn)
+            if (nc != chiamate) Toast.makeText(this, "Chiamate adattate: suoneria e notifiche hanno lo stesso volume", Toast.LENGTH_LONG).show()
+            disegna()
+        }
+        col.addView(testo("Sveglie, musica e navigatore funzionano sempre. Sul tuo telefono suoneria e notifiche hanno lo stesso volume: " +
+            "le notifiche non possono suonare più delle chiamate, e con la suoneria attiva le notifiche o suonano o sono mute.", 12f, alpha = 0.65f))
+    }
+
     private fun paginaLuoghi(col: LinearLayout) {
         col.addView(Switch(this).apply {
             text = "Quando scendi dall'auto, capisci dove sei"; isChecked = prefs.luoghiAttivo; setTypeface(typeface, Typeface.BOLD)
@@ -437,10 +461,8 @@ class MainActivity : Activity() {
         box.addView(testo("Raggio in metri", 13f, alpha = 0.8f))
         box.addView(campo(l.raggio.toString(), "150", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 30..2000 }?.let { l.raggio = it } })
         box.addView(testo("Quando arrivi", 15f, true).apply { setPadding(0, dp(8), 0, 0) })
-        val gruppo = RadioGroup(this)
-        Luoghi.SUONERIA.forEachIndexed { i, t -> gruppo.addView(RadioButton(this).apply { text = t; this.id = 1000 + i; isChecked = l.suoneria == i }) }
-        gruppo.setOnCheckedChangeListener { _, cid -> l.suoneria = cid - 1000 }
-        box.addView(gruppo)
+        box.addView(CheckBox(this).apply { text = "Cambia suoni di chiamate e notifiche"; isChecked = l.cambiaSuoni; setOnCheckedChangeListener { _, v -> l.cambiaSuoni = v; disegna() } })
+        if (l.cambiaSuoni) sceltaAudio(box, l.chiamate, l.notifiche) { c, n -> l.chiamate = c; l.notifiche = n }
         box.addView(CheckBox(this).apply { text = "Spegni il Bluetooth"; isChecked = l.btOff; setOnCheckedChangeListener { _, v -> l.btOff = v } })
         box.addView(CheckBox(this).apply { text = "Attiva Notte"; isChecked = l.notte; setOnCheckedChangeListener { _, v -> l.notte = v } })
         box.addView(CheckBox(this).apply { text = "Apri WhatsApp con un messaggio pronto"; isChecked = l.wa; setOnCheckedChangeListener { _, v -> l.wa = v; disegna() } })

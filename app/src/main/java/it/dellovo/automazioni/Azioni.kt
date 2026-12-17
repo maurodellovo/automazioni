@@ -80,6 +80,12 @@ class Prefs(ctx: Context) {
     var notteMute: Boolean
         get() = p.getBoolean("notteMute", true)
         set(v) = p.edit().putBoolean("notteMute", v).apply()
+    var notteChiamate: Int
+        get() = p.getInt("notteChiamate", 0)
+        set(v) = p.edit().putInt("notteChiamate", v).apply()
+    var notteNotifiche: Int
+        get() = p.getInt("notteNotifiche", 2)
+        set(v) = p.edit().putInt("notteNotifiche", v).apply()
     var notteBluetooth: Boolean
         get() = p.getBoolean("notteBluetooth", true)
         set(v) = p.edit().putBoolean("notteBluetooth", v).apply()
@@ -141,21 +147,7 @@ object Azioni {
      * che Android tratta come chiamate) e blocca le notifiche; suoneria in sola vibrazione.
      * Si toglie con la suoneria al massimo (collegamento all'auto, risveglio, luogo con "suoneria normale").
      */
-    fun notificheMuteChiamateVibrano(ctx: Context): String {
-        if (!haNonDisturbare(ctx)) return "serve l'accesso a Non disturbare"
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        val am = ctx.getSystemService(AudioManager::class.java)
-        return try {
-            var cat = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS or NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS
-            if (android.os.Build.VERSION.SDK_INT >= 28) cat = cat or
-                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS or NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA
-            nm.notificationPolicy = NotificationManager.Policy(cat,
-                NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
-            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-            am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
-            "notifiche mute, chiamate in vibrazione"
-        } catch (e: Exception) { Log.w(TAG, e); "non è stato possibile silenziare le notifiche" }
-    }
+    fun notificheMuteChiamateVibrano(ctx: Context): String = Audio.applica(ctx, 1, 2)
 
     /** Toglie silenzioso e "Non disturbare" e porta la suoneria al massimo. */
     fun soloSuoneria(ctx: Context): String {

@@ -41,6 +41,7 @@ object SoloChiamate {
         val prefs = Prefs(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (prefs.notteMute && !nm.isNotificationPolicyAccessGranted) return "Serve l'accesso a \"Non disturbare\": aprilo dall'app Automazioni"
+        val am = ctx.getSystemService(android.media.AudioManager::class.java)
         val esiti = mutableListOf<String>()
         sp(ctx).edit().putBoolean("attiva", true).putBoolean("dnd", false).putBoolean("btSpento", false).commit()
         if (prefs.notteMute) try {
@@ -52,19 +53,11 @@ object SoloChiamate {
                 .putInt("messaggi", vecchia.priorityMessageSenders)
                 .putInt("effetti", vecchia.suppressedVisualEffects)
                 .putInt("filtro", nm.currentInterruptionFilter)
+                .putInt("suoneria", am.ringerMode)
                 .commit()
-            var cat = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS or
-                NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS
-            if (Build.VERSION.SDK_INT >= 28) cat = cat or
-                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS or
-                NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA
-            // effetti visivi = 0: le notifiche continuano a comparire, solo senza suono
-            nm.notificationPolicy = NotificationManager.Policy(cat,
-                NotificationManager.Policy.PRIORITY_SENDERS_ANY, NotificationManager.Policy.PRIORITY_SENDERS_ANY, 0)
-            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-            esiti += "notifiche mute, le chiamate squillano"
+            esiti += Audio.applica(ctx, prefs.notteChiamate, prefs.notteNotifiche)
         } catch (e: Exception) {
-            Log.w(TAG, e); sp(ctx).edit().putBoolean("dnd", false).apply(); esiti += "notifiche: non è stato possibile silenziarle"
+            Log.w(TAG, e); sp(ctx).edit().putBoolean("dnd", false).apply(); esiti += "suoni: non è stato possibile cambiarli"
         }
         if (prefs.notteBluetooth) esiti += spegniBluetooth(ctx)
         // la Posizione si spegne e nessuna automazione la riaccende
@@ -84,6 +77,7 @@ object SoloChiamate {
             if (nm.isNotificationPolicyAccessGranted) {
                 nm.notificationPolicy = NotificationManager.Policy(s.getInt("cat", 0), s.getInt("chiamate", 0),
                     s.getInt("messaggi", 0), s.getInt("effetti", 0))
+                try { if (s.contains("suoneria")) ctx.getSystemService(android.media.AudioManager::class.java).ringerMode = s.getInt("suoneria", android.media.AudioManager.RINGER_MODE_NORMAL) } catch (e: Exception) {}
                 if (spegniNonDisturbare) {
                     val prima = s.getInt("filtro", NotificationManager.INTERRUPTION_FILTER_ALL)
                     nm.setInterruptionFilter(if (prima == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) NotificationManager.INTERRUPTION_FILTER_ALL else prima)
@@ -152,6 +146,8 @@ class SoloChiamateWidget : AppWidgetProvider() {
 class FiltroReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (!SoloChiamate.attiva(ctx) || !SoloChiamate.usaNonDisturbare(ctx)) return
+        val p = Prefs(ctx)
+        if (!Audio.usaNonDisturbare(p.notteChiamate, p.notteNotifiche)) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL)
             SoloChiamate.disattiva(ctx, spegniNonDisturbare = false)
