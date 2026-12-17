@@ -393,7 +393,7 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, v -> prefs.luoghiAttivo = v; disegna() }
         })
         col.addView(testo("Quando il telefono si scollega dal Bluetooth dell'auto, Automazioni accende per poco la Posizione, " +
-            "capisce dove sei e, se sei a Casa o al Lavoro, fa le azioni scelte qui sotto. Poi rispegne la Posizione, se era spenta. " +
+            "capisce dove sei e, se sei a Casa o al Lavoro, imposta i suoni scelti qui sotto. Poi rispegne la Posizione, se era spenta. " +
             "I luoghi restano solo su questo telefono.", 13f, alpha = 0.7f))
         if (!prefs.luoghiAttivo) return
         if (!Luoghi.haPosizioneSempre(this)) {
@@ -463,17 +463,6 @@ class MainActivity : Activity() {
         box.addView(testo("Quando arrivi", 15f, true).apply { setPadding(0, dp(8), 0, 0) })
         box.addView(CheckBox(this).apply { text = "Cambia suoni di chiamate e notifiche"; isChecked = l.cambiaSuoni; setOnCheckedChangeListener { _, v -> l.cambiaSuoni = v; disegna() } })
         if (l.cambiaSuoni) sceltaAudio(box, l.chiamate, l.notifiche) { c, n -> l.chiamate = c; l.notifiche = n }
-        box.addView(CheckBox(this).apply { text = "Spegni il Bluetooth"; isChecked = l.btOff; setOnCheckedChangeListener { _, v -> l.btOff = v } })
-        box.addView(CheckBox(this).apply { text = "Attiva Notte"; isChecked = l.notte; setOnCheckedChangeListener { _, v -> l.notte = v } })
-        box.addView(CheckBox(this).apply { text = "Apri WhatsApp con un messaggio pronto"; isChecked = l.wa; setOnCheckedChangeListener { _, v -> l.wa = v; disegna() } })
-        if (l.wa) {
-            box.addView(testo(if (l.waNumero.isBlank()) "Contatto: nessuno (sceglierai in WhatsApp)" else "Contatto: ${l.waNome.ifBlank { l.waNumero }}", 13f, alpha = 0.85f))
-            box.addView(bottone("Scegli dalla rubrica") {
-                try { startActivityForResult(Intent(Intent.ACTION_PICK).setType(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE), if (id == "casa") 78 else 79) }
-                catch (e: Exception) { Toast.makeText(this, "Rubrica non disponibile", Toast.LENGTH_LONG).show() }
-            })
-            box.addView(campo(l.waTesto, "Sono arrivato", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) { l.waTesto = it })
-        }
         col.addView(box)
     }
 
@@ -569,16 +558,6 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
-        if (resultCode == RESULT_OK && uri != null && (requestCode == 78 || requestCode == 79)) {
-            val l = Luoghi.luogo(this, if (requestCode == 78) "casa" else "lavoro")
-            try {
-                contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
-                    android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) { l.waNumero = c.getString(0) ?: ""; l.waNome = c.getString(1) ?: "" }
-                }
-            } catch (e: Exception) { Toast.makeText(this, "Non riesco a leggere il contatto", Toast.LENGTH_LONG).show() }
-            disegna(); return
-        }
         if (requestCode != 77 || resultCode != RESULT_OK || uri == null) return
         // la rubrica dà accesso solo al contatto scelto: non serve il permesso di leggere tutti i contatti
         try {

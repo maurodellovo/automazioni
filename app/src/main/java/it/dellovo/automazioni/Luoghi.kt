@@ -105,10 +105,6 @@ object Luoghi {
         val nome = ELENCO.first { it.first == id }.second
         val esiti = mutableListOf<String>()
         if (l.cambiaSuoni) esiti += Audio.applica(ctx, l.chiamate, l.notifiche, volumeMax = true)
-        if (l.btOff) esiti += spegniBluetooth(ctx)
-        if (l.notte && Prefs(ctx).notteAbilitata && !SoloChiamate.attiva(ctx)) esiti += SoloChiamate.accendi(ctx)
-        if (l.wa) esiti += try { ctx.startActivity(intentWhatsApp(ctx, l.waNumero, l.waTesto)); "WhatsApp aperto" }
-            catch (e: Exception) { Log.w(TAG, e); "WhatsApp non aperto" }
         val testo = "$nome (${dist.toInt()} m)" + if (esiti.isEmpty()) "" else ": " + esiti.joinToString(" · ")
         scriviUltimo(ctx, Azioni.ora() + " · " + testo)
         Prefs(ctx).ultimo = Azioni.ora() + " · Arrivo: " + testo
