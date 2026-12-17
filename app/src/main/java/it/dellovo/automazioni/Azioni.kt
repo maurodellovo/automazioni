@@ -229,16 +229,14 @@ object Azioni {
     }
 
     /**
-     * Quando disattivi Notte (widget o app): suoneria, vibrazione, Bluetooth secondo le opzioni e,
-     * la mattina nei giorni scelti, apre WhatsApp con il messaggio pronto (lo invii tu).
+     * Quando disattivi Notte (widget o app): suoneria, vibrazione, Bluetooth secondo le opzioni e
+     * apre WhatsApp con il messaggio pronto (lo invii tu).
      */
     fun fineNotte(ctx: Context): String {
         val prefs = Prefs(ctx)
         if (!prefs.sveglia) return ""
         val esiti = mutableListOf(suoneriaAlMassimo(ctx))
-        val adesso = java.util.Calendar.getInstance()
-        val oggi = adesso.get(java.util.Calendar.DAY_OF_WEEK).toString()
-        if (prefs.waAttivo && oggi in prefs.waGiorni && adesso.get(java.util.Calendar.HOUR_OF_DAY) < prefs.waEntroOra) {
+        if (prefs.waAttivo) {
             esiti += try { ctx.startActivity(AttesaSblocco.intentWhatsApp(ctx)); "WhatsApp aperto" }
             catch (e: Exception) { Log.w(TAG, e); AttesaSblocco.notificaMessaggio(ctx); "messaggio WhatsApp in notifica" }
         }

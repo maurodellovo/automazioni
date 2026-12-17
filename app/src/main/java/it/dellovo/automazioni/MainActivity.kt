@@ -414,19 +414,7 @@ class MainActivity : Activity() {
         box.addView(riga)
         box.addView(testo("Messaggio (anche con emoji)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.waTesto, "Buongiorno 😘", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) { prefs.waTesto = it })
-        box.addView(testo("Solo la mattina: se disattivi Notte prima delle ore", 13f, alpha = 0.8f))
-        box.addView(campo(prefs.waEntroOra.toString(), "10", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 1..24 }?.let { prefs.waEntroOra = it } })
-        box.addView(testo("Giorni", 13f, alpha = 0.8f))
-        val giorni = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        // Calendar.DAY_OF_WEEK: 2 = lunedì … 7 = sabato, 1 = domenica
-        listOf(2 to "L", 3 to "M", 4 to "M", 5 to "G", 6 to "V", 7 to "S", 1 to "D").forEach { (n, l) ->
-            giorni.addView(CheckBox(this).apply {
-                text = l; isChecked = n.toString() in prefs.waGiorni
-                setOnCheckedChangeListener { _, v -> prefs.waGiorni = if (v) prefs.waGiorni + n.toString() else prefs.waGiorni - n.toString() }
-            })
-        }
-        box.addView(giorni)
-        box.addView(testo("Quando disattivi Notte si apre WhatsApp con il messaggio già scritto: lo invii tu premendo Invia.", 12f, alpha = 0.7f))
+        box.addView(testo("Ogni volta che disattivi Notte si apre WhatsApp con il messaggio già scritto: lo invii tu premendo Invia.", 12f, alpha = 0.7f))
         box.addView(bottone("Prova: apri il messaggio ora") {
             try { startActivity(AttesaSblocco.intentWhatsApp(this)) } catch (e: Exception) { Toast.makeText(this, "WhatsApp non trovato", Toast.LENGTH_LONG).show() }
         })
