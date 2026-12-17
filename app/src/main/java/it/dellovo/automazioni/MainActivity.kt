@@ -138,7 +138,8 @@ class MainActivity : Activity() {
         riga(col, "🚗", "Auto", if (!prefs.auto) "Spenta" else if (prefs.dispositivi.isEmpty()) "Scegli il Bluetooth dell'auto" else az.joinToString(", ").replaceFirstChar { it.uppercase() },
             if (prefs.auto) "ON" else "OFF", prefs.auto, "auto")
         val notte = SoloChiamate.attiva(this)
-        riga(col, "🌙", "Notte", if (notte) "Attiva: notifiche mute" else if (prefs.sveglia) "Spenta · al risveglio: azioni del mattino" else "Spenta", if (notte) "ON" else "OFF", notte, "notte")
+        riga(col, "🌙", "Notte", when { !prefs.notteAbilitata -> "Funzione disattivata"; notte -> "Attiva"; prefs.sveglia -> "Spenta · al risveglio: azioni del mattino"; else -> "Spenta" },
+            if (notte) "ON" else "OFF", notte, "notte")
         riga(col, "🏠", "Casa", prefs.casa.ifBlank { "Indirizzo da inserire" }, null, false, "casa")
         val aggOk = prefs.aggAttivo && prefs.ghToken.isNotBlank()
         riga(col, "🔄", "Aggiornamenti", when { !prefs.aggAttivo -> "Spenti"; prefs.ghToken.isBlank() -> "Manca il token GitHub"; prefs.aggProssimo > 0 -> "Prossimo: " + Azioni.ora(prefs.aggProssimo); else -> "" },
@@ -247,6 +248,15 @@ class MainActivity : Activity() {
         }
         "notte" -> {
             // ---- Notte
+            col.addView(Switch(this).apply {
+                text = "Usa la funzione Notte"; isChecked = prefs.notteAbilitata; setTypeface(typeface, Typeface.BOLD)
+                setOnCheckedChangeListener { _, v ->
+                    prefs.notteAbilitata = v
+                    if (!v && SoloChiamate.attiva(this@MainActivity)) SoloChiamate.disattiva(this@MainActivity)
+                    SoloChiamate.aggiornaWidget(this@MainActivity); disegna()
+                }
+            })
+            if (prefs.notteAbilitata) {
             col.addView(testo("Si attiva e disattiva dal widget \"Notte\" o da qui; si disattiva anche quando ti colleghi all'auto.", 13f, alpha = 0.7f))
             col.addView(testo("Quando attivi Notte", 18f, true).apply { setPadding(0, dp(12), 0, dp(4)) })
             col.addView(CheckBox(this).apply {
@@ -292,6 +302,7 @@ class MainActivity : Activity() {
             }
             col.addView(bottone("Prova le azioni del risveglio") { Toast.makeText(this, Azioni.fineNotte(this).ifEmpty { "Azioni del risveglio spente" }, Toast.LENGTH_LONG).show(); disegna() })
 
+            } else col.addView(testo("Disattivata: il widget Notte non fa nulla.", 14f, alpha = 0.7f))
         }
         "auto" -> {
             // ---- Regola auto

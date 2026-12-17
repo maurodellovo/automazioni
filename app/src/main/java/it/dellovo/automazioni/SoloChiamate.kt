@@ -35,7 +35,7 @@ object SoloChiamate {
         val r = disattiva(ctx)
         val m = Azioni.fineNotte(ctx)
         if (m.isEmpty()) r else "$r · $m"
-    } else accendi(ctx)
+    } else if (!Prefs(ctx).notteAbilitata) "Notte è disattivata: riattivala nell'app Automazioni" else accendi(ctx)
 
     fun accendi(ctx: Context): String {
         val prefs = Prefs(ctx)

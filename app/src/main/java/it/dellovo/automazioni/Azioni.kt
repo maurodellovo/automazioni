@@ -70,6 +70,9 @@ class Prefs(ctx: Context) {
         get() = p.getString("casa", "") ?: ""
         set(v) = p.edit().putString("casa", v).apply()
     /** Opzioni di Notte. */
+    var notteAbilitata: Boolean
+        get() = p.getBoolean("notteAbilitata", true)
+        set(v) = p.edit().putBoolean("notteAbilitata", v).apply()
     var notteMute: Boolean
         get() = p.getBoolean("notteMute", true)
         set(v) = p.edit().putBoolean("notteMute", v).apply()
