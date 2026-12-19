@@ -242,7 +242,6 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Avvio in corso…", Toast.LENGTH_SHORT).show()
             })
             if (prefs.aggUltimo.isNotEmpty()) col.addView(testo("Ultimo: " + prefs.aggUltimo, 13f, alpha = 0.8f))
-            col.addView(bottone("Prova lettura CSI (basket)") { provaCsi() })
 
         }
         "casa" -> {
@@ -472,32 +471,6 @@ class MainActivity : Activity() {
     }
 
     /** Riquadro di un'app: orari (tocco per togliere, + per aggiungere) e giorni della settimana. */
-    // Prova: scarica dal telefono la pagina CSI del girone (lettura singola, nessun dato inviato)
-    private fun provaCsi() {
-        Toast.makeText(this, "Lettura del portale CSI…", Toast.LENGTH_SHORT).show()
-        Thread {
-            val msg = try {
-                val u = java.net.URL("https://live.centrosportivoitaliano.it/26/Pallacanestro/Emilia-Romagna/Modena/C36577/G288716-b-della-bassa/")
-                val c = u.openConnection() as java.net.HttpURLConnection
-                c.connectTimeout = 15000; c.readTimeout = 20000
-                c.setRequestProperty("User-Agent", "Automazioni/1.0 (app personale Android)")
-                val code = c.responseCode
-                if (code != 200) "❌ Il sito ha risposto con codice $code: la lettura dal telefono non è consentita."
-                else {
-                    val t = c.inputStream.bufferedReader().use { it.readText() }
-                    val testo = t.replace(Regex("<script.*?</script>", RegexOption.DOT_MATCHES_ALL), " ").replace(Regex("<[^>]+>"), " ")
-                    val partite = Regex("\\d{2}/\\d{2}/\\d{2}\\s+\\d{2}:\\d{2}").findAll(testo).count()
-                    val finale = Regex("Basket Finale Emilia").findAll(testo).count()
-                    if (partite > 0) "✅ Lettura riuscita.\n\nPagina: ${t.length / 1024} KB\nPartite trovate: $partite\nRighe con Finale Emilia: $finale"
-                    else "⚠️ Pagina ricevuta (${t.length / 1024} KB) ma senza partite: forse il sito mostra un controllo anti-bot."
-                }
-            } catch (e: Exception) { "❌ Errore: " + (e.message ?: e.javaClass.simpleName) }
-            runOnUiThread {
-                android.app.AlertDialog.Builder(this).setTitle("Prova lettura CSI").setMessage(msg).setPositiveButton("OK", null).show()
-            }
-        }.start()
-    }
-
     private fun orariApp(col: LinearLayout, app: Aggiornamenti.App) {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12)); background = scheda()
