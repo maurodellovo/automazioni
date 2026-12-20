@@ -65,6 +65,9 @@
             </intent-filter>
         </receiver>
 
+        <!-- Apertura ritardata dell'Assistente Google quando si parte da casa -->
+        <receiver android:name=".AssistenteReceiver" android:exported="false" />
+
         <!-- Widget "Notte" -->
         <receiver android:name=".SoloChiamateWidget" android:exported="false" android:label="Notte">
             <intent-filter>

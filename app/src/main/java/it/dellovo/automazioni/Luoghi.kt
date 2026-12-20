@@ -92,7 +92,7 @@ object Luoghi {
 
     /** Dopo aver trovato la posizione: quale luogo (se c'è) e azioni. */
     fun arrivo(ctx: Context, loc: Location?): String {
-        if (loc == null) return "posizione non trovata".also { scriviUltimo(ctx, Azioni.ora() + " · " + it) }
+        if (loc == null) return "posizione non trovata".also { Prefs(ctx).ultimoParcheggio = ""; scriviUltimo(ctx, Azioni.ora() + " · " + it) }
         var trovato: Pair<String, Float>? = null
         for ((id, _) in ELENCO) {
             val l = luogo(ctx, id)
@@ -100,8 +100,9 @@ object Luoghi {
             val d = FloatArray(1); Location.distanceBetween(loc.latitude, loc.longitude, l.lat, l.lon, d)
             if (d[0] <= l.raggio + loc.accuracy.coerceAtMost(100f) && (trovato == null || d[0] < trovato.second)) trovato = id to d[0]
         }
-        if (trovato == null) return "nessun luogo vicino".also { scriviUltimo(ctx, Azioni.ora() + " · " + it) }
+        if (trovato == null) return "nessun luogo vicino".also { Prefs(ctx).ultimoParcheggio = "altrove"; scriviUltimo(ctx, Azioni.ora() + " · " + it) }
         val (id, dist) = trovato
+        Prefs(ctx).ultimoParcheggio = id
         val l = luogo(ctx, id)
         val nome = ELENCO.first { it.first == id }.second
         val esiti = mutableListOf<String>()
@@ -145,6 +146,7 @@ class ParcheggioService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Cerco dove sei…").setOngoing(true).build())
         if (inCorso) return START_NOT_STICKY
         inCorso = true
+        Prefs(this).ultimoParcheggio = ""  // finché non trova la posizione, il parcheggio non è noto
         Luoghi.cercaPosizione(this) { loc ->
             Luoghi.arrivo(this, loc)
             inCorso = false
