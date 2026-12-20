@@ -356,20 +356,7 @@ class MainActivity : Activity() {
                     col.addView(testo("Ultimo parcheggio: " + when (parc) { "casa" -> "Casa"; "lavoro" -> "Lavoro"; "altrove" -> "altrove"; else -> "non noto" } +
                         ". L'Assistente resta in ascolto pochi secondi; se non dici niente si chiude da solo." +
                         (if (avvisi.isEmpty()) "" else "\n⚠️ " + avvisi.joinToString("\n⚠️ ")), 13f, alpha = 0.8f))
-                    col.addView(testo("Modo di apertura: prova ognuno con ▶ e scegli quello che apre l'Assistente in ascolto.", 14f, bold = true))
-                    Assistente.METODI.forEachIndexed { i, (nome, _) ->
-                        val riga = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                        val rb = RadioButton(this).apply {
-                            text = nome; isChecked = prefs.autoAssistenteMetodo == i
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                            setOnClickListener { prefs.autoAssistenteMetodo = i; disegna() }
-                        }
-                        riga.addView(rb)
-                        riga.addView(Button(this).apply {
-                            text = "▶"; setOnClickListener { Toast.makeText(this@MainActivity, Assistente.apri(this@MainActivity, i, daSottofondo = false), Toast.LENGTH_SHORT).show() }
-                        })
-                        col.addView(riga)
-                    }
+                    col.addView(bottone("Prova ad aprire l'Assistente") { Toast.makeText(this, Assistente.apri(this), Toast.LENGTH_SHORT).show() })
                 }
             }
             if (prefs.auto && !btOk()) {

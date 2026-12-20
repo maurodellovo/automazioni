@@ -99,9 +99,6 @@ class Prefs(ctx: Context) {
     var autoAssistenteRitardo: Int
         get() = p.getInt("autoAssistenteRitardo", 15)
         set(v) = p.edit().putInt("autoAssistenteRitardo", v).apply()
-    var autoAssistenteMetodo: Int
-        get() = p.getInt("autoAssistenteMetodo", 0)
-        set(v) = p.edit().putInt("autoAssistenteMetodo", v).apply()
     /** Dove si è parcheggiato l'ultima volta secondo Luoghi: "casa", "lavoro", "altrove" o "" se non noto. */
     var ultimoParcheggio: String
         get() = p.getString("ultimoParcheggio", "") ?: ""
