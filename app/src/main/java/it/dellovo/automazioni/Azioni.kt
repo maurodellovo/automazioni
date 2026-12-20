@@ -92,17 +92,6 @@ class Prefs(ctx: Context) {
     var nottePosizione: Boolean
         get() = p.getBoolean("nottePosizione", true)
         set(v) = p.edit().putBoolean("nottePosizione", v).apply()
-    var autoAssistente: Boolean
-        get() = p.getBoolean("autoAssistente", false)
-        set(v) = p.edit().putBoolean("autoAssistente", v).apply()
-    /** Secondi dopo il collegamento all'auto prima di aprire l'Assistente Google. */
-    var autoAssistenteRitardo: Int
-        get() = p.getInt("autoAssistenteRitardo", 15)
-        set(v) = p.edit().putInt("autoAssistenteRitardo", v).apply()
-    /** Dove si è parcheggiato l'ultima volta secondo Luoghi: "casa", "lavoro", "altrove" o "" se non noto. */
-    var ultimoParcheggio: String
-        get() = p.getString("ultimoParcheggio", "") ?: ""
-        set(v) = p.edit().putString("ultimoParcheggio", v).apply()
     var autoMedia: Boolean
         get() = p.getBoolean("autoMedia", true)
         set(v) = p.edit().putBoolean("autoMedia", v).apply()
@@ -187,7 +176,6 @@ object Azioni {
         if (prefs.autoMedia) esiti += mediaAlMassimo(ctx, registra = false)
         if (prefs.autoSuoneria) esiti += soloSuoneria(ctx)
         if (prefs.autoVibrazione) esiti += vibrazioneSuoneria(ctx)
-        Assistente.alCollegamento(ctx)?.let { esiti += it }
         if (esiti.isEmpty()) esiti += "Nessuna opzione attiva"
         return esiti.joinToString(" · ").also { prefs.ultimo = ora() + " · Auto: " + it }
     }

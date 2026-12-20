@@ -100,7 +100,7 @@ class MainActivity : Activity() {
         if (!Azioni.haNonDisturbare(this)) m += "Non disturbare"
         if (!btOk()) m += "Bluetooth"
         if (!Azioni.puoScrivereImpostazioni(this)) m += "Modifica impostazioni"
-        if ((prefs.waAttivo || prefs.autoAssistente) && !Settings.canDrawOverlays(this)) m += "Mostra sopra altre app"
+        if (prefs.waAttivo && !Settings.canDrawOverlays(this)) m += "Mostra sopra altre app"
         if (!batteriaOk()) m += "Batteria"
         if (!Azioni.haImpostazioniProtette(this)) m += "Impostazioni protette"
         if (prefs.luoghiAttivo && !Luoghi.haPosizioneSempre(this)) m += "Posizione sempre"
@@ -137,7 +137,7 @@ class MainActivity : Activity() {
         ult.addView(TextView(this).apply { text = prefs.ultimo.ifEmpty { "Nessuno ancora" }; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
         col.addView(ult)
         val prossima = getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime
-        val az = listOfNotNull("media".takeIf { prefs.autoMedia }, "suoneria".takeIf { prefs.autoSuoneria }, "vibrazione".takeIf { prefs.autoVibrazione }, "Assistente".takeIf { prefs.autoAssistente })
+        val az = listOfNotNull("media".takeIf { prefs.autoMedia }, "suoneria".takeIf { prefs.autoSuoneria }, "vibrazione".takeIf { prefs.autoVibrazione })
         riga(col, "🚗", "Auto", if (!prefs.auto) "Spenta" else if (prefs.dispositivi.isEmpty()) "Scegli il Bluetooth dell'auto" else az.joinToString(", ").replaceFirstChar { it.uppercase() },
             if (prefs.auto) "ON" else "OFF", prefs.auto, "auto")
         val notte = SoloChiamate.attiva(this)
@@ -185,8 +185,8 @@ class MainActivity : Activity() {
                 "Serve per attivare la vibrazione insieme alla suoneria.") {
                 startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
             }
-            if (prefs.waAttivo || prefs.autoAssistente) permesso(col, "Mostra sopra altre app", Settings.canDrawOverlays(this),
-                "Serve per aprire da solo WhatsApp dopo la Notte e l'Assistente Google in auto.") {
+            if (prefs.waAttivo) permesso(col, "Mostra sopra altre app", Settings.canDrawOverlays(this),
+                "Serve per aprire WhatsApp da solo al primo sblocco dopo la sveglia.") {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
             permesso(col, "Impostazioni protette (Posizione)", Azioni.haImpostazioniProtette(this),
@@ -333,31 +333,6 @@ class MainActivity : Activity() {
                     text = "Vibrazione insieme alla suoneria"; isChecked = prefs.autoVibrazione
                     setOnCheckedChangeListener { _, v -> prefs.autoVibrazione = v }
                 })
-                col.addView(CheckBox(this).apply {
-                    text = "Apri l'Assistente Google se parti da casa"; isChecked = prefs.autoAssistente
-                    setOnCheckedChangeListener { _, v -> prefs.autoAssistente = v; disegna() }
-                })
-                if (prefs.autoAssistente) {
-                    val etichetta = testo("", 14f)
-                    val scrivi = { etichetta.text = "Si apre ${prefs.autoAssistenteRitardo} secondi dopo il collegamento all'auto" }
-                    scrivi(); col.addView(etichetta)
-                    col.addView(android.widget.SeekBar(this).apply {
-                        max = 12; progress = prefs.autoAssistenteRitardo / 5  // da 0 a 60 secondi, a passi di 5
-                        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                            override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, utente: Boolean) { prefs.autoAssistenteRitardo = v * 5; scrivi() }
-                            override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
-                            override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
-                        })
-                    })
-                    val parc = prefs.ultimoParcheggio
-                    val avvisi = mutableListOf<String>()
-                    if (!prefs.luoghiAttivo || !Luoghi.luogo(this, "casa").impostato) avvisi += "Serve Luoghi attivo con Casa impostata: è lì che l'app capisce dove hai parcheggiato."
-                    if (!Settings.canDrawOverlays(this)) avvisi += "Serve il permesso \"Mostra sopra altre app\" (in Permessi)."
-                    col.addView(testo("Ultimo parcheggio: " + when (parc) { "casa" -> "Casa"; "lavoro" -> "Lavoro"; "altrove" -> "altrove"; else -> "non noto" } +
-                        ". L'Assistente resta in ascolto pochi secondi; se non dici niente si chiude da solo." +
-                        (if (avvisi.isEmpty()) "" else "\n⚠️ " + avvisi.joinToString("\n⚠️ ")), 13f, alpha = 0.8f))
-                    col.addView(bottone("Prova ad aprire l'Assistente") { Toast.makeText(this, Assistente.apri(this), Toast.LENGTH_SHORT).show() })
-                }
             }
             if (prefs.auto && !btOk()) {
                 col.addView(testo("Dai il permesso Bluetooth qui sopra per scegliere l'auto.", 14f, alpha = 0.8f))

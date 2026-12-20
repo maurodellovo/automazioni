@@ -18,9 +18,8 @@ class BluetoothReceiver : BroadcastReceiver() {
         val indirizzo = try { dev?.address } catch (e: SecurityException) { null } ?: return
         if (indirizzo !in prefs.dispositivi) return
         if (intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
-            // sceso dall'auto: niente Assistente se non era ancora partito; capisce dove sei e fa le azioni del luogo
-            Assistente.annulla(ctx)
-            if (prefs.luoghiAttivo) ParcheggioService.avvia(ctx) else prefs.ultimoParcheggio = ""
+            // sceso dall'auto: capisce dove sei e fa le azioni del luogo
+            if (prefs.luoghiAttivo) ParcheggioService.avvia(ctx)
             return
         }
         if (!prefs.auto) return
