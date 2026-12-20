@@ -39,16 +39,23 @@ object Assistente {
         ctx.getSystemService(AlarmManager::class.java).cancel(pi(ctx))
     }
 
-    /** Apre l'Assistente in ascolto. Serve "Mostra sopra altre app" per aprirlo da sottofondo. */
-    fun apri(ctx: Context): String {
-        if (!Settings.canDrawOverlays(ctx)) return "Assistente: manca il permesso \"Mostra sopra altre app\""
-        for (azione in listOf(Intent.ACTION_VOICE_COMMAND, "android.intent.action.ASSIST")) {
-            try {
-                ctx.startActivity(Intent(azione).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return "Assistente Google aperto"
-            } catch (e: Exception) { Log.w("Assistente", e) }
-        }
-        return "Assistente Google non trovato"
+    /** Modi di apertura: i telefoni (e Assistente/Gemini) rispondono in modo diverso, si sceglie quello che funziona. */
+    val METODI = listOf(
+        "Assistente vocale (VOICE_ASSIST)" to { Intent("android.intent.action.VOICE_ASSIST") },
+        "Comando vocale (VOICE_COMMAND)" to { Intent(Intent.ACTION_VOICE_COMMAND) },
+        "Ricerca vocale a mani libere" to { Intent(android.speech.RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE) },
+        "App Google, ricerca vocale" to { Intent(Intent.ACTION_VOICE_COMMAND).setPackage("com.google.android.googlequicksearchbox") },
+        "Assistente (ASSIST)" to { Intent(Intent.ACTION_ASSIST) },
+    )
+
+    /** Apre l'Assistente in ascolto con il modo scelto (o quello indicato). Serve "Mostra sopra altre app" da sottofondo. */
+    fun apri(ctx: Context, metodo: Int = Prefs(ctx).autoAssistenteMetodo, daSottofondo: Boolean = true): String {
+        if (daSottofondo && !Settings.canDrawOverlays(ctx)) return "Assistente: manca il permesso \"Mostra sopra altre app\""
+        val (nome, crea) = METODI.getOrElse(metodo) { METODI[0] }
+        return try {
+            ctx.startActivity(crea().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Avviato: $nome"
+        } catch (e: Exception) { Log.w("Assistente", e); "Non disponibile: $nome" }
     }
 }
 
