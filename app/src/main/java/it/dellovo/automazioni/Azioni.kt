@@ -64,6 +64,10 @@ class Prefs(ctx: Context) {
     var haEntita: String
         get() = p.getString("haEntita", "switch.cancello") ?: ""
         set(v) = p.edit().putString("haEntita", v).apply()
+    /** Entità da spegnere prima del comando del cancello (vuoto = niente). */
+    var haPrima: String
+        get() = p.getString("haPrima", "input_boolean.arresta") ?: ""
+        set(v) = p.edit().putString("haPrima", v).apply()
     var aggProssimo: Long
         get() = p.getLong("aggProssimo", 0)
         set(v) = p.edit().putLong("aggProssimo", v).apply()

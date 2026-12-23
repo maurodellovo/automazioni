@@ -435,6 +435,8 @@ class MainActivity : Activity() {
         box.addView(campo(prefs.haUrl, "https://xxxx.ui.nabu.casa", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI) { prefs.haUrl = it })
         box.addView(testo("Entità dello switch del cancello", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haEntita, "switch.cancello", InputType.TYPE_CLASS_TEXT) { prefs.haEntita = it })
+        box.addView(testo("Prima del cancello spegni (lascia vuoto per niente)", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.haPrima, "input_boolean.arresta", InputType.TYPE_CLASS_TEXT) { prefs.haPrima = it })
         box.addView(testo("Token di lunga durata (Profilo → Sicurezza → Token di accesso a lunga durata)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haToken, "incolla qui il token", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) { prefs.haToken = it })
         box.addView(bottone("Prova: attiva il cancello adesso") {
