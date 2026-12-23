@@ -54,6 +54,16 @@ class Prefs(ctx: Context) {
     var ghToken: String
         get() = p.getString("ghToken", "") ?: ""
         set(v) = p.edit().putString("ghToken", v).apply()
+    // Home Assistant (cancello): restano solo sul telefono
+    var haUrl: String
+        get() = p.getString("haUrl", "") ?: ""
+        set(v) = p.edit().putString("haUrl", v).apply()
+    var haToken: String
+        get() = p.getString("haToken", "") ?: ""
+        set(v) = p.edit().putString("haToken", v).apply()
+    var haEntita: String
+        get() = p.getString("haEntita", "switch.cancello") ?: ""
+        set(v) = p.edit().putString("haEntita", v).apply()
     var aggProssimo: Long
         get() = p.getLong("aggProssimo", 0)
         set(v) = p.edit().putLong("aggProssimo", v).apply()

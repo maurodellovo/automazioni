@@ -408,6 +408,7 @@ class MainActivity : Activity() {
         }
         if (Luoghi.ultimo(this).isNotEmpty()) col.addView(testo("Ultimo: " + Luoghi.ultimo(this), 14f, alpha = 0.85f))
         for ((id, nome) in Luoghi.ELENCO) luogoBox(col, id, nome)
+        boxHomeAssistant(col)
         col.addView(bottone("Prova ora: dove sono?") {
             Toast.makeText(this, "Cerco dove sei…", Toast.LENGTH_SHORT).show()
             Luoghi.cercaPosizione(this, 60_000L) { loc ->
@@ -420,6 +421,30 @@ class MainActivity : Activity() {
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             }
         })
+    }
+
+    /** Indirizzo, entità e token di Home Assistant per il cancello (solo su questo telefono). */
+    private fun boxHomeAssistant(col: LinearLayout) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12)); background = scheda()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+        }
+        box.addView(testo("🚪 Home Assistant (cancello)", 17f, true).apply { setTextColor(ORO) })
+        box.addView(testo("Serve per \"Attiva il cancello\". Indirizzo e token restano solo su questo telefono.", 13f, alpha = 0.7f))
+        box.addView(testo("Indirizzo (come nell'app Companion)", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.haUrl, "https://xxxx.ui.nabu.casa", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI) { prefs.haUrl = it })
+        box.addView(testo("Entità dello switch del cancello", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.haEntita, "switch.cancello", InputType.TYPE_CLASS_TEXT) { prefs.haEntita = it })
+        box.addView(testo("Token di lunga durata (Profilo → Sicurezza → Token di accesso a lunga durata)", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.haToken, "incolla qui il token", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) { prefs.haToken = it })
+        box.addView(bottone("Prova: attiva il cancello adesso") {
+            android.app.AlertDialog.Builder(this).setTitle("Attivare il cancello?")
+                .setMessage("Il cancello si muoverà davvero (apre o chiude).")
+                .setPositiveButton("Attiva") { _, _ ->
+                    Thread { val esito = HomeAssistant.attivaCancello(this); runOnUiThread { Toast.makeText(this, esito, Toast.LENGTH_LONG).show() } }.start()
+                }.setNegativeButton("Annulla", null).show()
+        })
+        col.addView(box)
     }
 
     private fun luogoBox(col: LinearLayout, id: String, nome: String) {
@@ -466,6 +491,11 @@ class MainActivity : Activity() {
         box.addView(CheckBox(this).apply {
             text = "Spegni la Posizione (anche se era accesa)"; isChecked = l.posOff
             setOnCheckedChangeListener { _, v -> l.posOff = v }
+        })
+        box.addView(CheckBox(this).apply {
+            text = "🚪 Attiva il cancello (Home Assistant)" + if (HomeAssistant.configurato(this@MainActivity)) "" else " – da configurare qui sotto"
+            isChecked = l.cancello
+            setOnCheckedChangeListener { _, v -> l.cancello = v }
         })
         col.addView(box)
     }

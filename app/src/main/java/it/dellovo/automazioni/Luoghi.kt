@@ -36,6 +36,7 @@ object Luoghi {
         var chiamate: Int get() = p.getInt(k("chiamate"), when (vecchia) { 2 -> 1; 3 -> 2; 4 -> 1; else -> 0 }); set(v) = p.edit().putInt(k("chiamate"), v).apply()
         var notifiche: Int get() = p.getInt(k("notifiche"), when (vecchia) { 2 -> 1; 3 -> 2; 4 -> 2; else -> 0 }); set(v) = p.edit().putInt(k("notifiche"), v).apply()
         var posOff: Boolean get() = p.getBoolean(k("posOff"), false); set(v) = p.edit().putBoolean(k("posOff"), v).apply()
+        var cancello: Boolean get() = p.getBoolean(k("cancello"), false); set(v) = p.edit().putBoolean(k("cancello"), v).apply()
         var btOff: Boolean get() = p.getBoolean(k("btOff"), false); set(v) = p.edit().putBoolean(k("btOff"), v).apply()
         var notte: Boolean get() = p.getBoolean(k("notte"), false); set(v) = p.edit().putBoolean(k("notte"), v).apply()
         var wa: Boolean get() = p.getBoolean(k("wa"), false); set(v) = p.edit().putBoolean(k("wa"), v).apply()
@@ -108,6 +109,7 @@ object Luoghi {
         if (l.cambiaSuoni) esiti += Audio.applica(ctx, l.chiamate, l.notifiche, volumeMax = true)
         // la Posizione si rispegne comunque se prima era spenta; con questa opzione si spegne anche se era accesa
         if (l.posOff && Azioni.posizioneAccesa(ctx)) esiti += Azioni.posizione(ctx, false)
+        if (l.cancello) HomeAssistant.attivaCancello(ctx).also { esiti += it; HomeAssistant.notifica(ctx, it) }
         val testo = "$nome (${dist.toInt()} m)" + if (esiti.isEmpty()) "" else ": " + esiti.joinToString(" · ")
         scriviUltimo(ctx, Azioni.ora() + " · " + testo)
         Prefs(ctx).ultimo = Azioni.ora() + " · Arrivo: " + testo
@@ -146,9 +148,11 @@ class ParcheggioService : Service() {
         if (inCorso) return START_NOT_STICKY
         inCorso = true
         Luoghi.cercaPosizione(this) { loc ->
-            Luoghi.arrivo(this, loc)
-            inCorso = false
-            stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+            Thread {
+                try { Luoghi.arrivo(this, loc) } catch (e: Exception) { Log.w("Luoghi", e) }
+                inCorso = false
+                stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+            }.start()
         }
         return START_NOT_STICKY
     }
