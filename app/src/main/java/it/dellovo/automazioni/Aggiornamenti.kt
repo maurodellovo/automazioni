@@ -15,7 +15,7 @@ import java.net.URL
 import java.util.Calendar
 
 /**
- * Avvia gli aggiornamenti delle app Juniores, Femminile, Film e Basket su GitHub (workflow_dispatch),
+ * Avvia gli aggiornamenti delle app Juniores, Femminile, Film, Basket e Raccolta differenziata su GitHub (workflow_dispatch),
  * agli orari fissi o a richiesta. Il token GitHub resta solo sul telefono.
  */
 object Aggiornamenti {
@@ -33,6 +33,7 @@ object Aggiornamenti {
             "8:00,11:00,15:00,18:00,20:00", (1..7).toSet()),
         App("femminile", "Femminile", listOf("femminile" to "aggiorna.yml"), "8:00,11:00,15:00,18:00,20:00", (1..7).toSet()),
         App("film", "Film", listOf("calcio-cinema" to "uscite-cinema-dvd.yml"), "20:37", setOf(Calendar.TUESDAY)),
+        App("raccolta", "Raccolta", listOf("calcio-cinema" to "raccolta.yml"), "19:43", setOf(Calendar.MONDAY)),
         App("basket", "Basket", listOf("basket" to "aggiorna.yml"), "19:30,22:30",
             setOf(Calendar.SATURDAY, Calendar.SUNDAY, Calendar.MONDAY), pagina = CSI),
     )
