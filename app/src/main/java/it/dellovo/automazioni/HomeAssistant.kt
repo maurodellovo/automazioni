@@ -1,8 +1,5 @@
 package it.dellovo.automazioni
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.util.Log
 import org.json.JSONObject
@@ -14,8 +11,6 @@ import java.net.URL
  * Indirizzo, entità e token restano solo sul telefono.
  */
 object HomeAssistant {
-    private const val CANALE = "cancello"
-
     fun configurato(ctx: Context): Boolean = Prefs(ctx).let { it.haUrl.isNotBlank() && it.haToken.isNotBlank() && it.haEntita.contains('.') }
 
     /** Attiva lo switch del cancello. Da chiamare fuori dal thread principale. Restituisce l'esito. */
@@ -42,16 +37,5 @@ object HomeAssistant {
             Log.w("HomeAssistant", e)
             "cancello: Home Assistant non raggiungibile"
         }
-    }
-
-    fun notifica(ctx: Context, esito: String) {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CANALE, "Cancello", NotificationManager.IMPORTANCE_DEFAULT))
-        val ok = esito == "cancello attivato"
-        nm.notify(45, Notification.Builder(ctx, CANALE)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-            .setContentTitle(if (ok) "🚪 Cancello attivato" else "🚪 Cancello non attivato")
-            .setContentText(if (ok) "Arrivato a Casa" else esito.removePrefix("cancello: "))
-            .setAutoCancel(true).build())
     }
 }

@@ -109,7 +109,7 @@ object Luoghi {
         if (l.cambiaSuoni) esiti += Audio.applica(ctx, l.chiamate, l.notifiche, volumeMax = true)
         // la Posizione si rispegne comunque se prima era spenta; con questa opzione si spegne anche se era accesa
         if (l.posOff && Azioni.posizioneAccesa(ctx)) esiti += Azioni.posizione(ctx, false)
-        if (l.cancello) HomeAssistant.attivaCancello(ctx).also { esiti += it; HomeAssistant.notifica(ctx, it) }
+        if (l.cancello) esiti += HomeAssistant.attivaCancello(ctx)
         val testo = "$nome (${dist.toInt()} m)" + if (esiti.isEmpty()) "" else ": " + esiti.joinToString(" · ")
         scriviUltimo(ctx, Azioni.ora() + " · " + testo)
         Prefs(ctx).ultimo = Azioni.ora() + " · Arrivo: " + testo
