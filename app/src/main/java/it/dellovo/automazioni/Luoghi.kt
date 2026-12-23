@@ -117,10 +117,12 @@ object Luoghi {
         if (l.posOff && Azioni.posizioneAccesa(ctx)) esiti += Azioni.posizione(ctx, false)
         if (l.cancello) esiti += when {
             // per il cancello serve una posizione precisa e vicina: se è approssimativa si cambiano solo i suoni
+            PartenzaService.fermoACasa(ctx) -> "cancello no (non eri partito da qui)"
             loc.accuracy > PRECISIONE_CANCELLO -> "cancello no (posizione imprecisa, ±${loc.accuracy.toInt()} m)"
             dist > l.raggioCancello -> "cancello no (${dist.toInt()} m, oltre ${l.raggioCancello} m)"
             else -> HomeAssistant.programmaCancello(ctx)
         }
+        PartenzaService.azzeraFermo(ctx)
         val testo = "$nome (${dist.toInt()} m)" + if (esiti.isEmpty()) "" else ": " + esiti.joinToString(" · ")
         scriviUltimo(ctx, Azioni.ora() + " · " + testo)
         Prefs(ctx).ultimo = Azioni.ora() + " · Arrivo: " + testo

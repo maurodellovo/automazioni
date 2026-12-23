@@ -23,11 +23,17 @@ class PartenzaService : Service() {
         private const val MAX_MS = 15 * 60_000L
         private const val VERIFICA_MS = 90_000L
 
-        /** Il luogo (se c'è) con "cancello anche alla partenza". */
+        /** Il luogo (se c'è) con il cancello. */
         fun luogo(ctx: Context): Luoghi.Luogo? = Luoghi.ELENCO.map { Luoghi.luogo(ctx, it.first) }
-            .firstOrNull { it.attivo && it.impostato && it.cancello && it.cancelloPartenza }
+            .firstOrNull { it.attivo && it.impostato && it.cancello }
+
+        private fun prefs(ctx: Context) = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE)
+        /** Vero se all'ultimo collegamento eri a Casa e non sei uscito dal raggio (poi ti sei scollegato lì). */
+        fun fermoACasa(ctx: Context) = System.currentTimeMillis() - prefs(ctx).getLong("fermoACasa", 0L) < 12 * 3600_000L
+        fun azzeraFermo(ctx: Context) = prefs(ctx).edit().remove("fermoACasa").apply()
 
         fun avvia(ctx: Context) {
+            azzeraFermo(ctx)
             if (luogo(ctx) == null || !Luoghi.haPosizioneSempre(ctx)) return
             try { AttesaSblocco.creaCanali(ctx); ctx.startForegroundService(Intent(ctx, PartenzaService::class.java)) }
             catch (e: Exception) { Log.w(TAG, e) }
@@ -38,6 +44,7 @@ class PartenzaService : Service() {
     private val h = Handler(Looper.getMainLooper())
     private var avviato = false
     private var aCasa = false
+    private var uscito = false
     private var eraSpenta = false
     private var finito = false
     private var listener: LocationListener? = null
@@ -65,7 +72,7 @@ class PartenzaService : Service() {
             } catch (e: SecurityException) { Log.w(TAG, e); fine("partenza: manca il permesso della posizione") }
         }, if (eraSpenta) 1500L else 0L)
         h.postDelayed({ if (!aCasa) fine("partenza: posizione non abbastanza precisa, cancello no") }, VERIFICA_MS)
-        h.postDelayed({ fine("partenza: non sei uscito dal raggio entro 15 minuti, cancello no") }, MAX_MS)
+        h.postDelayed({ fine("partenza: non sei uscito dal raggio entro 15 minuti") }, MAX_MS)
         return START_NOT_STICKY
     }
 
@@ -77,12 +84,13 @@ class PartenzaService : Service() {
             if (dist > l.raggioCancello) { fine(null); return }   // non eri a Casa: nulla da fare
             aCasa = true
             getSystemService(android.app.NotificationManager::class.java)
-                .notify(45, notifica("Sei a Casa: quando esci dal raggio (${l.raggioCancello} m) attivo il cancello"))
+                .notify(45, notifica(if (l.cancelloPartenza) "Sei a Casa: quando esci dal raggio (${l.raggioCancello} m) attivo il cancello"
+                    else "Sei a Casa: se non parti, allo scollegamento il cancello non si muove"))
             return
         }
         if (dist > l.raggioCancello) {
-            val esito = HomeAssistant.programmaCancello(this)
-            fine("Partenza (${dist.toInt()} m): $esito")
+            uscito = true
+            if (l.cancelloPartenza) fine("Partenza (${dist.toInt()} m): " + HomeAssistant.programmaCancello(this)) else fine(null)
         }
     }
 
@@ -98,6 +106,8 @@ class PartenzaService : Service() {
 
     override fun onDestroy() {
         finito = true
+        // eri a Casa e non sei uscito: allo scollegamento non è un arrivo, il cancello non si muove
+        if (aCasa && !uscito) prefs(this).edit().putLong("fermoACasa", System.currentTimeMillis()).apply()
         h.removeCallbacksAndMessages(null)
         listener?.let { try { getSystemService(LocationManager::class.java).removeUpdates(it) } catch (e: Exception) {} }
         if (eraSpenta) Azioni.posizione(this, false)
