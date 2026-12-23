@@ -19,9 +19,11 @@ class BluetoothReceiver : BroadcastReceiver() {
         if (indirizzo !in prefs.dispositivi) return
         if (intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
             // sceso dall'auto: capisce dove sei e fa le azioni del luogo
+            PartenzaService.ferma(ctx)
             if (prefs.luoghiAttivo) ParcheggioService.avvia(ctx)
             return
         }
+        if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED && prefs.luoghiAttivo) PartenzaService.avvia(ctx)
         if (!prefs.auto) return
         Azioni.azioniAuto(ctx)
         if (!prefs.autoMedia) return

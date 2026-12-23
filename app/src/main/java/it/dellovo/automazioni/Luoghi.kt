@@ -38,6 +38,8 @@ object Luoghi {
         var posOff: Boolean get() = p.getBoolean(k("posOff"), false); set(v) = p.edit().putBoolean(k("posOff"), v).apply()
         var cancello: Boolean get() = p.getBoolean(k("cancello"), false); set(v) = p.edit().putBoolean(k("cancello"), v).apply()
         /** Il cancello si attiva solo entro questa distanza (più stretta di quella dei suoni). */
+        /** Attiva il cancello anche quando, collegato all'auto, esci dal raggio. */
+        var cancelloPartenza: Boolean get() = p.getBoolean(k("cancelloPartenza"), false); set(v) = p.edit().putBoolean(k("cancelloPartenza"), v).apply()
         var raggioCancello: Int get() = p.getInt(k("raggioCancello"), 80); set(v) = p.edit().putInt(k("raggioCancello"), v).apply()
         var btOff: Boolean get() = p.getBoolean(k("btOff"), false); set(v) = p.edit().putBoolean(k("btOff"), v).apply()
         var notte: Boolean get() = p.getBoolean(k("notte"), false); set(v) = p.edit().putBoolean(k("notte"), v).apply()

@@ -504,6 +504,11 @@ class MainActivity : Activity() {
         if (l.cancello) {
             box.addView(testo("Raggio per il cancello, in metri (solo con posizione precisa entro ${Luoghi.PRECISIONE_CANCELLO.toInt()} m)", 13f, alpha = 0.8f))
             box.addView(campo(l.raggioCancello.toString(), "80", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 20..2000 }?.let { l.raggioCancello = it } })
+            box.addView(CheckBox(this).apply {
+                text = "🚗 Anche quando parto: collegato all'auto, se sono qui, attivalo appena esco dal raggio"
+                isChecked = l.cancelloPartenza
+                setOnCheckedChangeListener { _, v -> l.cancelloPartenza = v }
+            })
         }
         col.addView(box)
     }
