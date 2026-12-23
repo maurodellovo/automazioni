@@ -499,8 +499,12 @@ class MainActivity : Activity() {
         box.addView(CheckBox(this).apply {
             text = "🚪 Attiva il cancello (Home Assistant)" + if (HomeAssistant.configurato(this@MainActivity)) "" else " – da configurare qui sotto"
             isChecked = l.cancello
-            setOnCheckedChangeListener { _, v -> l.cancello = v }
+            setOnCheckedChangeListener { _, v -> l.cancello = v; disegna() }
         })
+        if (l.cancello) {
+            box.addView(testo("Raggio per il cancello, in metri (solo con posizione precisa entro ${Luoghi.PRECISIONE_CANCELLO.toInt()} m)", 13f, alpha = 0.8f))
+            box.addView(campo(l.raggioCancello.toString(), "80", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 20..2000 }?.let { l.raggioCancello = it } })
+        }
         col.addView(box)
     }
 
