@@ -58,6 +58,7 @@
         <service android:name=".ParcheggioService" android:exported="false" />
 
         <!-- Bluetooth: collegamento di un dispositivo -->
+        <receiver android:name=".CancelloReceiver" android:exported="false" />
         <receiver android:name=".BluetoothReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />

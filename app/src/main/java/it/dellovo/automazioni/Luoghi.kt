@@ -49,7 +49,7 @@ object Luoghi {
 
     /** Ultimo esito ("gio 17/12 18:02 · Casa (40 m)"). */
     fun ultimo(ctx: Context) = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE).getString("ultimo", "") ?: ""
-    private fun scriviUltimo(ctx: Context, s: String) = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE).edit().putString("ultimo", s).apply()
+    fun scriviUltimo(ctx: Context, s: String) = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE).edit().putString("ultimo", s).apply()
 
     fun haPosizione(ctx: Context) =
         ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -109,7 +109,7 @@ object Luoghi {
         if (l.cambiaSuoni) esiti += Audio.applica(ctx, l.chiamate, l.notifiche, volumeMax = true)
         // la Posizione si rispegne comunque se prima era spenta; con questa opzione si spegne anche se era accesa
         if (l.posOff && Azioni.posizioneAccesa(ctx)) esiti += Azioni.posizione(ctx, false)
-        if (l.cancello) esiti += HomeAssistant.attivaCancello(ctx)
+        if (l.cancello) esiti += HomeAssistant.programmaCancello(ctx)
         val testo = "$nome (${dist.toInt()} m)" + if (esiti.isEmpty()) "" else ": " + esiti.joinToString(" · ")
         scriviUltimo(ctx, Azioni.ora() + " · " + testo)
         Prefs(ctx).ultimo = Azioni.ora() + " · Arrivo: " + testo

@@ -1,6 +1,13 @@
 package it.dellovo.automazioni
 
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -53,6 +60,64 @@ object HomeAssistant {
         } catch (e: Exception) {
             Log.w("HomeAssistant", e)
             "cancello: Home Assistant non raggiungibile"
+        }
+    }
+
+    // ---- attesa prima del cancello: notifica con conto alla rovescia e pulsante Annulla
+    private const val CANALE = "cancello"
+    private const val ID_NOTIFICA = 45
+    const val AZ_VIA = "it.dellovo.automazioni.CANCELLO_VIA"
+    const val AZ_ANNULLA = "it.dellovo.automazioni.CANCELLO_ANNULLA"
+
+    private fun pi(ctx: Context, azione: String) = PendingIntent.getBroadcast(ctx, if (azione == AZ_VIA) 451 else 452,
+        Intent(ctx, CancelloReceiver::class.java).setAction(azione), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** All'arrivo: con attesa > 0 mostra la notifica e programma il comando; senza attesa lo dà subito. */
+    fun programmaCancello(ctx: Context): String {
+        val sec = Prefs(ctx).haAttesa
+        if (sec <= 0) return attivaCancello(ctx)
+        if (!configurato(ctx)) return "cancello: Home Assistant non configurato"
+        val quando = System.currentTimeMillis() + sec * 1000L
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        if (Azioni.puoSveglieEsatte(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pi(ctx, AZ_VIA))
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pi(ctx, AZ_VIA))
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CANALE, "Cancello", NotificationManager.IMPORTANCE_HIGH))
+        nm.notify(ID_NOTIFICA, Notification.Builder(ctx, CANALE)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+            .setContentTitle("🚪 Cancello tra $sec secondi")
+            .setContentText("Tocca Annulla per non attivarlo")
+            .setWhen(quando).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+            .setTimeoutAfter(sec * 1000L + 2000L)
+            .setOngoing(true).setCategory(Notification.CATEGORY_ALARM)
+            .addAction(Notification.Action.Builder(null, "Annulla", pi(ctx, AZ_ANNULLA)).build())
+            .build())
+        return "cancello tra $sec s"
+    }
+
+    fun annulla(ctx: Context) {
+        ctx.getSystemService(AlarmManager::class.java).cancel(pi(ctx, AZ_VIA))
+        ctx.getSystemService(NotificationManager::class.java).cancel(ID_NOTIFICA)
+    }
+}
+
+/** Scadenza dell'attesa (attiva il cancello) o tocco su Annulla. */
+class CancelloReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        when (intent.action) {
+            HomeAssistant.AZ_ANNULLA -> {
+                HomeAssistant.annulla(ctx)
+                Luoghi.scriviUltimo(ctx, Azioni.ora() + " · cancello annullato")
+            }
+            HomeAssistant.AZ_VIA -> {
+                ctx.getSystemService(NotificationManager::class.java).cancel(45)
+                val fine = goAsync()
+                Thread {
+                    val esito = try { HomeAssistant.attivaCancello(ctx) } catch (e: Exception) { "cancello: errore" }
+                    Luoghi.scriviUltimo(ctx, Azioni.ora() + " · " + esito)
+                    fine.finish()
+                }.start()
+            }
         }
     }
 }

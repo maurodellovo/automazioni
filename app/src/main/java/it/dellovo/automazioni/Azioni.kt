@@ -64,6 +64,10 @@ class Prefs(ctx: Context) {
     var haEntita: String
         get() = p.getString("haEntita", "switch.cancello") ?: ""
         set(v) = p.edit().putString("haEntita", v).apply()
+    /** Secondi di attesa (con pulsante Annulla) prima di attivare il cancello; 0 = subito. */
+    var haAttesa: Int
+        get() = p.getInt("haAttesa", 30)
+        set(v) = p.edit().putInt("haAttesa", v).apply()
     /** Entità da spegnere prima del comando del cancello (vuoto = niente). */
     var haPrima: String
         get() = p.getString("haPrima", "input_boolean.arresta") ?: ""
