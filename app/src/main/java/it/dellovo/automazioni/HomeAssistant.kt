@@ -81,6 +81,9 @@ object HomeAssistant {
         val am = ctx.getSystemService(AlarmManager::class.java)
         if (Azioni.puoSveglieEsatte(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pi(ctx, AZ_VIA))
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pi(ctx, AZ_VIA))
+        CancelloActivity.segna(ctx, quando)
+        val schermo = PendingIntent.getActivity(ctx, 453, CancelloActivity.intent(ctx),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CANALE, "Cancello", NotificationManager.IMPORTANCE_HIGH))
         nm.notify(ID_NOTIFICA, Notification.Builder(ctx, CANALE)
@@ -90,12 +93,18 @@ object HomeAssistant {
             .setWhen(quando).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
             .setTimeoutAfter(sec * 1000L + 2000L)
             .setOngoing(true).setCategory(Notification.CATEGORY_ALARM)
+            .setFullScreenIntent(schermo, true).setContentIntent(schermo)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(Notification.Action.Builder(null, "Annulla", pi(ctx, AZ_ANNULLA)).build())
             .build())
+        // con "Mostra sopra altre app" si apre subito anche a telefono sbloccato (altrimenti resta l'avviso in alto)
+        if (android.provider.Settings.canDrawOverlays(ctx))
+            try { ctx.startActivity(CancelloActivity.intent(ctx)) } catch (e: Exception) { Log.w("HomeAssistant", e) }
         return "cancello tra $sec s"
     }
 
     fun annulla(ctx: Context) {
+        CancelloActivity.azzera(ctx)
         ctx.getSystemService(AlarmManager::class.java).cancel(pi(ctx, AZ_VIA))
         ctx.getSystemService(NotificationManager::class.java).cancel(ID_NOTIFICA)
     }
@@ -111,6 +120,7 @@ class CancelloReceiver : BroadcastReceiver() {
             }
             HomeAssistant.AZ_VIA -> {
                 ctx.getSystemService(NotificationManager::class.java).cancel(45)
+                CancelloActivity.azzera(ctx)
                 val fine = goAsync()
                 Thread {
                     val esito = try { HomeAssistant.attivaCancello(ctx) } catch (e: Exception) { "cancello: errore" }

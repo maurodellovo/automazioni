@@ -435,12 +435,31 @@ class MainActivity : Activity() {
         box.addView(campo(prefs.haUrl, "https://xxxx.ui.nabu.casa", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI) { prefs.haUrl = it })
         box.addView(testo("Entità dello switch del cancello", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haEntita, "switch.cancello", InputType.TYPE_CLASS_TEXT) { prefs.haEntita = it })
-        box.addView(testo("Attesa prima di attivarlo, in secondi (0 = subito). Intanto c'è una notifica con il pulsante Annulla.", 13f, alpha = 0.8f))
+        box.addView(testo("Attesa prima di attivarlo, in secondi (0 = subito). Intanto c'è una schermata con il pulsante Annulla.", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haAttesa.toString(), "30", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 0..600 }?.let { prefs.haAttesa = it } })
         box.addView(testo("Prima del cancello spegni (lascia vuoto per niente)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haPrima, "input_boolean.arresta", InputType.TYPE_CLASS_TEXT) { prefs.haPrima = it })
         box.addView(testo("Token di lunga durata (Profilo → Sicurezza → Token di accesso a lunga durata)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haToken, "incolla qui il token", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) { prefs.haToken = it })
+        box.addView(testo("Schermata intera durante l'attesa (accende lo schermo):", 13f, alpha = 0.8f))
+        val fsi = android.os.Build.VERSION.SDK_INT < 34 ||
+            getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+        box.addView(testo((if (fsi) "✅" else "❌") + " Notifiche a schermo intero   " +
+            (if (Settings.canDrawOverlays(this)) "✅" else "❌") + " Mostra sopra altre app", 13f))
+        if (!fsi) box.addView(bottone("Consenti le notifiche a schermo intero") {
+            try { startActivity(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:$packageName"))) }
+            catch (e: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        })
+        if (!Settings.canDrawOverlays(this)) box.addView(bottone("Consenti \"Mostra sopra altre app\"") {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        })
+        box.addView(bottone("Xiaomi: altre autorizzazioni (schermata di blocco, finestre in background)") {
+            try { startActivity(Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", packageName)) }
+            catch (e: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        })
+        box.addView(bottone("Prova la schermata (10 secondi, il cancello NON si muove)") {
+            CancelloActivity.segna(this, System.currentTimeMillis() + 10_000L); startActivity(CancelloActivity.intent(this))
+        })
         box.addView(bottone("Prova: attiva il cancello adesso") {
             android.app.AlertDialog.Builder(this).setTitle("Attivare il cancello?")
                 .setMessage("Il cancello si muoverà davvero (apre o chiude).")
