@@ -64,7 +64,7 @@ object HomeAssistant {
     }
 
     // ---- attesa prima del cancello: notifica con conto alla rovescia e pulsante Annulla
-    private const val CANALE = "cancello"
+    private const val CANALE = "cancello_v2"   // silenzioso: il suono lo dà suona(), così parte sempre
     private const val ID_NOTIFICA = 45
     const val AZ_VIA = "it.dellovo.automazioni.CANCELLO_VIA"
     const val AZ_ANNULLA = "it.dellovo.automazioni.CANCELLO_ANNULLA"
@@ -85,7 +85,11 @@ object HomeAssistant {
         val schermo = PendingIntent.getActivity(ctx, 453, CancelloActivity.intent(ctx),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CANALE, "Cancello", NotificationManager.IMPORTANCE_HIGH))
+        nm.deleteNotificationChannel("cancello")
+        nm.createNotificationChannel(NotificationChannel(CANALE, "Cancello", NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(null, null); enableVibration(false)
+        })
+        suona(ctx)
         nm.notify(ID_NOTIFICA, Notification.Builder(ctx, CANALE)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setContentTitle("🚪 Cancello tra $sec secondi")
@@ -101,6 +105,23 @@ object HomeAssistant {
         if (android.provider.Settings.canDrawOverlays(ctx))
             try { ctx.startActivity(CancelloActivity.intent(ctx)) } catch (e: Exception) { Log.w("HomeAssistant", e) }
         return "cancello tra $sec s"
+    }
+
+    /** Suono di notifica predefinito + breve vibrazione (rispetta silenzioso/vibrazione del telefono). */
+    private fun suona(ctx: Context) {
+        try {
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            android.media.RingtoneManager.getRingtone(ctx, uri)?.apply {
+                audioAttributes = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                play()
+            }
+            val am = ctx.getSystemService(android.media.AudioManager::class.java)
+            if (am.ringerMode != android.media.AudioManager.RINGER_MODE_SILENT)
+                @Suppress("DEPRECATION") (ctx.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator)
+                    .vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 300, 150, 300), -1))
+        } catch (e: Exception) { Log.w("HomeAssistant", e) }
     }
 
     fun annulla(ctx: Context) {
