@@ -108,7 +108,7 @@ object HomeAssistant {
     }
 
     /** Suono di notifica predefinito + breve vibrazione (rispetta silenzioso/vibrazione del telefono). */
-    private fun suona(ctx: Context) {
+    fun suona(ctx: Context) {
         try {
             val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
             android.media.RingtoneManager.getRingtone(ctx, uri)?.apply {

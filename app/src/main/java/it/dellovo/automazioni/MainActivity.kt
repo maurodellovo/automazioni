@@ -458,7 +458,7 @@ class MainActivity : Activity() {
             catch (e: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         })
         box.addView(bottone("Prova la schermata (10 secondi, il cancello NON si muove)") {
-            CancelloActivity.segna(this, System.currentTimeMillis() + 10_000L); startActivity(CancelloActivity.intent(this))
+            CancelloActivity.segna(this, System.currentTimeMillis() + 10_000L); startActivity(CancelloActivity.intent(this)); HomeAssistant.suona(this)
         })
         box.addView(bottone("Prova: attiva il cancello adesso") {
             android.app.AlertDialog.Builder(this).setTitle("Attivare il cancello?")
