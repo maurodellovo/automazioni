@@ -40,7 +40,10 @@ class CancelloActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setBackgroundColor(Color.parseColor("#14171C")); setPadding((24 * d).toInt(), 0, (24 * d).toInt(), 0)
         }
-        col.addView(TextView(this).apply { text = "🚪"; textSize = 64f; gravity = Gravity.CENTER })
+        col.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_cancello); setColorFilter(Color.parseColor("#F2B705"))
+            layoutParams = LinearLayout.LayoutParams((110 * d).toInt(), (110 * d).toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = (12 * d).toInt() }
+        })
         col.addView(TextView(this).apply {
             text = "Il cancello si attiva tra"; textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         })

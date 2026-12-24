@@ -52,7 +52,7 @@ class PartenzaService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun notifica(testo: String) = Notification.Builder(this, AttesaSblocco.CANALE_ATTESA)
-        .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("🚪 Partenza da Casa")
+        .setSmallIcon(R.drawable.ic_cancello).setContentTitle("Partenza da Casa")
         .setContentText(testo).setOngoing(true).build()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

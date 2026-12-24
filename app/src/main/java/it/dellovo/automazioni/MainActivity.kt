@@ -55,6 +55,16 @@ class MainActivity : Activity() {
         setPadding(0, dp(4), 0, dp(4))
     }
 
+    /** Sostituisce 🚪 nel testo con l'icona del cancello da auto, del colore e della misura del testo. */
+    private fun TextView.iconaCancello() {
+        val t = text.toString(); val i = t.indexOf("🚪"); if (i < 0) return
+        val dr = getDrawable(R.drawable.ic_cancello)!!.mutate()
+        val lato = (textSize * 1.25f).toInt()
+        dr.setBounds(0, 0, lato, lato); dr.setTint(currentTextColor)
+        text = android.text.SpannableString(t).apply {
+            setSpan(android.text.style.ImageSpan(dr, android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM), i, i + "🚪".length, 0)
+        }
+    }
     private fun bottone(s: String, azione: () -> Unit) = Button(this).apply { text = s; isAllCaps = false; setOnClickListener { azione() } }
 
     private fun permesso(col: LinearLayout, nome: String, ok: Boolean, spiegazione: String, azione: () -> Unit) {
@@ -429,7 +439,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12)); background = scheda()
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         }
-        box.addView(testo("🚪 Home Assistant (cancello)", 17f, true).apply { setTextColor(ORO) })
+        box.addView(testo("🚪 Home Assistant (cancello)", 17f, true).apply { setTextColor(ORO); iconaCancello() })
         box.addView(testo("Serve per \"Attiva il cancello\". Indirizzo e token restano solo su questo telefono.", 13f, alpha = 0.7f))
         box.addView(testo("Indirizzo (come nell'app Companion)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haUrl, "https://xxxx.ui.nabu.casa", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI) { prefs.haUrl = it })
@@ -517,6 +527,7 @@ class MainActivity : Activity() {
         })
         box.addView(CheckBox(this).apply {
             text = "🚪 Attiva il cancello (Home Assistant)" + if (HomeAssistant.configurato(this@MainActivity)) "" else " – da configurare qui sotto"
+            iconaCancello()
             isChecked = l.cancello
             setOnCheckedChangeListener { _, v -> l.cancello = v; disegna() }
         })
