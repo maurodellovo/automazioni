@@ -164,7 +164,7 @@ class ParcheggioService : Service() {
         Luoghi.cercaPosizione(this) { loc ->
             Thread {
                 // l'autoradio a volte si scollega e ricollega subito (all'accensione): aspetta e ricontrolla
-                val resto = 25_000L - (System.currentTimeMillis() - inizio)
+                val resto = Prefs(this).attesaScollegamento * 1000L - (System.currentTimeMillis() - inizio)
                 if (resto > 0) try { Thread.sleep(resto) } catch (e: InterruptedException) {}
                 if (getSharedPreferences("luoghi", Context.MODE_PRIVATE).getBoolean("autoCollegata", false))
                     Luoghi.scriviUltimo(this, Azioni.ora() + " · scollegato e ricollegato all'auto: nessuna azione")

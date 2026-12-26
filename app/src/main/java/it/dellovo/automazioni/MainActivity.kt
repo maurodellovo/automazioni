@@ -447,6 +447,8 @@ class MainActivity : Activity() {
         box.addView(campo(prefs.haEntita, "switch.cancello", InputType.TYPE_CLASS_TEXT) { prefs.haEntita = it })
         box.addView(testo("Attesa prima di attivarlo, in secondi (0 = subito). Intanto c'è una schermata con il pulsante Annulla.", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haAttesa.toString(), "30", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 0..600 }?.let { prefs.haAttesa = it } })
+        box.addView(testo("Attesa dopo lo scollegamento dall'auto, in secondi (se l'autoradio si ricollega subito non succede nulla)", 13f, alpha = 0.8f))
+        box.addView(campo(prefs.attesaScollegamento.toString(), "12", InputType.TYPE_CLASS_NUMBER) { v -> v.toIntOrNull()?.takeIf { it in 0..120 }?.let { prefs.attesaScollegamento = it } })
         box.addView(testo("Prima del cancello spegni (lascia vuoto per niente)", 13f, alpha = 0.8f))
         box.addView(campo(prefs.haPrima, "input_boolean.arresta", InputType.TYPE_CLASS_TEXT) { prefs.haPrima = it })
         box.addView(testo("Token di lunga durata (Profilo → Sicurezza → Token di accesso a lunga durata)", 13f, alpha = 0.8f))

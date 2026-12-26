@@ -68,6 +68,10 @@ class Prefs(ctx: Context) {
     var haAttesa: Int
         get() = p.getInt("haAttesa", 30)
         set(v) = p.edit().putInt("haAttesa", v).apply()
+    /** Secondi da aspettare dopo lo scollegamento dall'auto prima di considerarlo un arrivo. */
+    var attesaScollegamento: Int
+        get() = p.getInt("attesaScollegamento", 12)
+        set(v) = p.edit().putInt("attesaScollegamento", v).apply()
     /** Entità da spegnere prima del comando del cancello (vuoto = niente). */
     var haPrima: String
         get() = p.getString("haPrima", "input_boolean.arresta") ?: ""
