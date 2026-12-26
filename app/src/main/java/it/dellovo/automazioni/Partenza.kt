@@ -45,6 +45,7 @@ class PartenzaService : Service() {
     private var avviato = false
     private var aCasa = false
     private var uscito = false
+    private var fuori = 0   // punti GPS precisi consecutivi fuori dal raggio
     private var eraSpenta = false
     private var finito = false
     private var listener: LocationListener? = null
@@ -88,7 +89,10 @@ class PartenzaService : Service() {
                     else "Sei a Casa: se non parti, allo scollegamento il cancello non si muove"))
             return
         }
-        if (dist > l.raggioCancello) {
+        // uscita confermata solo dal GPS (la rete salta) e con 3 punti di fila fuori dal raggio
+        if (loc.provider != LocationManager.GPS_PROVIDER) return
+        fuori = if (dist > l.raggioCancello) fuori + 1 else 0
+        if (fuori >= 3) {
             uscito = true
             if (l.cancelloPartenza) fine("Partenza (${dist.toInt()} m): " + HomeAssistant.programmaCancello(this)) else fine(null)
         }

@@ -160,9 +160,15 @@ class ParcheggioService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Cerco dove sei…").setOngoing(true).build())
         if (inCorso) return START_NOT_STICKY
         inCorso = true
+        val inizio = System.currentTimeMillis()
         Luoghi.cercaPosizione(this) { loc ->
             Thread {
-                try { Luoghi.arrivo(this, loc) } catch (e: Exception) { Log.w("Luoghi", e) }
+                // l'autoradio a volte si scollega e ricollega subito (all'accensione): aspetta e ricontrolla
+                val resto = 25_000L - (System.currentTimeMillis() - inizio)
+                if (resto > 0) try { Thread.sleep(resto) } catch (e: InterruptedException) {}
+                if (getSharedPreferences("luoghi", Context.MODE_PRIVATE).getBoolean("autoCollegata", false))
+                    Luoghi.scriviUltimo(this, Azioni.ora() + " · scollegato e ricollegato all'auto: nessuna azione")
+                else try { Luoghi.arrivo(this, loc) } catch (e: Exception) { Log.w("Luoghi", e) }
                 inCorso = false
                 stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             }.start()

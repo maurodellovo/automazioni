@@ -17,13 +17,23 @@ class BluetoothReceiver : BroadcastReceiver() {
         else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
         val indirizzo = try { dev?.address } catch (e: SecurityException) { null } ?: return
         if (indirizzo !in prefs.dispositivi) return
+        val lp = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE)
         if (intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
             // sceso dall'auto: capisce dove sei e fa le azioni del luogo
+            lp.edit().putBoolean("autoCollegata", false).apply()
             PartenzaService.ferma(ctx)
             if (prefs.luoghiAttivo) ParcheggioService.avvia(ctx)
             return
         }
-        if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED && prefs.luoghiAttivo) PartenzaService.avvia(ctx)
+        if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED) {
+            lp.edit().putBoolean("autoCollegata", true).apply()
+            // sei di nuovo in auto: un conto alla rovescia dell'arrivo ancora in corso non vale più
+            if (CancelloActivity.quando(ctx) > System.currentTimeMillis()) {
+                HomeAssistant.annulla(ctx)
+                Luoghi.scriviUltimo(ctx, Azioni.ora() + " · cancello annullato (di nuovo collegato all'auto)")
+            }
+            if (prefs.luoghiAttivo) PartenzaService.avvia(ctx)
+        }
         if (!prefs.auto) return
         Azioni.azioniAuto(ctx)
         if (!prefs.autoMedia) return
