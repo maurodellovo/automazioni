@@ -19,7 +19,9 @@ import android.widget.TextView
 class CancelloActivity : Activity() {
     companion object {
         private fun p(ctx: Context) = ctx.getSharedPreferences("luoghi", Context.MODE_PRIVATE)
-        fun segna(ctx: Context, quando: Long) = p(ctx).edit().putLong("cancelloQuando", quando).apply()
+        fun segna(ctx: Context, quando: Long, motivo: String) =
+            p(ctx).edit().putLong("cancelloQuando", quando).putString("cancelloMotivo", motivo).apply()
+        fun motivo(ctx: Context) = p(ctx).getString("cancelloMotivo", "") ?: ""
         fun azzera(ctx: Context) = p(ctx).edit().remove("cancelloQuando").apply()
         fun quando(ctx: Context) = p(ctx).getLong("cancelloQuando", 0L)
         fun intent(ctx: Context) = Intent(ctx, CancelloActivity::class.java)
@@ -40,6 +42,11 @@ class CancelloActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setBackgroundColor(Color.parseColor("#14171C")); setPadding((24 * d).toInt(), 0, (24 * d).toInt(), 0)
         }
+        col.addView(TextView(this).apply {
+            text = motivo(this@CancelloActivity); textSize = 30f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setPadding(0, 0, 0, (20 * d).toInt())
+            visibility = if (text.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        })
         col.addView(android.widget.ImageView(this).apply {
             setImageResource(R.drawable.ic_cancello); setColorFilter(Color.parseColor("#F2B705"))
             layoutParams = LinearLayout.LayoutParams((110 * d).toInt(), (110 * d).toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = (12 * d).toInt() }

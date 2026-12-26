@@ -120,7 +120,7 @@ object Luoghi {
             PartenzaService.fermoACasa(ctx) -> "cancello no (non eri partito da qui)"
             loc.accuracy > PRECISIONE_CANCELLO -> "cancello no (posizione imprecisa, ±${loc.accuracy.toInt()} m)"
             dist > l.raggioCancello -> "cancello no (${dist.toInt()} m, oltre ${l.raggioCancello} m)"
-            else -> HomeAssistant.programmaCancello(ctx)
+            else -> HomeAssistant.programmaCancello(ctx, if (id == "casa") "🏠 Rientrato a casa" else "Arrivato: $nome")
         }
         PartenzaService.azzeraFermo(ctx)
         val testo = "$nome (${dist.toInt()} m)" + if (esiti.isEmpty()) "" else ": " + esiti.joinToString(" · ")

@@ -73,7 +73,7 @@ object HomeAssistant {
         Intent(ctx, CancelloReceiver::class.java).setAction(azione), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     /** All'arrivo: con attesa > 0 mostra la notifica e programma il comando; senza attesa lo dà subito. */
-    fun programmaCancello(ctx: Context): String {
+    fun programmaCancello(ctx: Context, motivo: String): String {
         val sec = Prefs(ctx).haAttesa
         if (sec <= 0) return attivaCancello(ctx)
         if (!configurato(ctx)) return "cancello: Home Assistant non configurato"
@@ -81,7 +81,7 @@ object HomeAssistant {
         val am = ctx.getSystemService(AlarmManager::class.java)
         if (Azioni.puoSveglieEsatte(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pi(ctx, AZ_VIA))
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pi(ctx, AZ_VIA))
-        CancelloActivity.segna(ctx, quando)
+        CancelloActivity.segna(ctx, quando, motivo)
         val schermo = PendingIntent.getActivity(ctx, 453, CancelloActivity.intent(ctx),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -93,7 +93,7 @@ object HomeAssistant {
         nm.notify(ID_NOTIFICA, Notification.Builder(ctx, CANALE)
             .setSmallIcon(R.drawable.ic_cancello)
             .setContentTitle("Cancello tra $sec secondi")
-            .setContentText("Tocca Annulla per non attivarlo")
+            .setContentText("$motivo · tocca Annulla per non attivarlo")
             .setWhen(quando).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
             .setTimeoutAfter(sec * 1000L + 2000L)
             .setOngoing(true).setCategory(Notification.CATEGORY_ALARM)

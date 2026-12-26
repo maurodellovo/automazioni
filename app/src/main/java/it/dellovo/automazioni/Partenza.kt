@@ -94,7 +94,7 @@ class PartenzaService : Service() {
         fuori = if (dist > l.raggioCancello) fuori + 1 else 0
         if (fuori >= 3) {
             uscito = true
-            if (l.cancelloPartenza) fine("Partenza (${dist.toInt()} m): " + HomeAssistant.programmaCancello(this)) else fine(null)
+            if (l.cancelloPartenza) fine("Partenza (${dist.toInt()} m): " + HomeAssistant.programmaCancello(this, "🚗 Uscita da casa")) else fine(null)
         }
     }
 
