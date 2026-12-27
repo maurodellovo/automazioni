@@ -26,7 +26,7 @@ object Meteo {
     const val AZ_DX = "it.dellovo.automazioni.METEO_DX"
     const val AZ_REFRESH = "it.dellovo.automazioni.METEO_REFRESH"
     private val URL_API = "https://api.open-meteo.com/v1/forecast?latitude=$LAT&longitude=$LON" +
-        "&hourly=temperature_2m,weather_code,precipitation_probability,is_day&timezone=Europe/Rome&forecast_days=2"
+        "&hourly=temperature_2m,weather_code,precipitation,is_day&timezone=Europe/Rome&forecast_days=2"
 
     private fun sp(ctx: Context) = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
 
@@ -84,7 +84,8 @@ object Meteo {
         val v = RemoteViews(ctx.packageName, R.layout.widget_meteo)
         v.setOnClickPendingIntent(R.id.sx, pi(ctx, AZ_SX, 61))
         v.setOnClickPendingIntent(R.id.dx, pi(ctx, AZ_DX, 62))
-        v.setOnClickPendingIntent(R.id.titolo, pi(ctx, AZ_REFRESH, 63))
+        v.setOnClickPendingIntent(R.id.giorno, pi(ctx, AZ_REFRESH, 63))
+        v.setOnClickPendingIntent(R.id.sfondo, pi(ctx, AZ_REFRESH, 64))
         val dati = sp(ctx).getString("dati", null)
         if (dati == null) {
             for (i in 0 until CELLE) { v.setTextViewText(idOra[i], "—"); v.setTextViewText(idTemp[i], ""); v.setTextViewText(idRain[i], ""); v.setImageViewResource(idIco[i], R.drawable.ic_m_nuvoloso) }
@@ -94,7 +95,7 @@ object Meteo {
         try {
             val h = JSONObject(dati).getJSONObject("hourly")
             val time = h.getJSONArray("time"); val temp = h.getJSONArray("temperature_2m")
-            val code = h.getJSONArray("weather_code"); val prob = h.getJSONArray("precipitation_probability")
+            val code = h.getJSONArray("weather_code"); val prec = h.getJSONArray("precipitation")
             val day = h.getJSONArray("is_day")
             val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.ITALY).apply { timeZone = TimeZone.getTimeZone("Europe/Rome") }
             val ora = System.currentTimeMillis()
@@ -115,8 +116,8 @@ object Meteo {
                 v.setTextViewText(idOra[i], if (idx == nowIdx) "Adesso" else String.format("%02d:00", hh))
                 v.setTextViewText(idTemp[i], "${Math.round(temp.getDouble(idx))}°")
                 v.setImageViewResource(idIco[i], icona(code.getInt(idx), day.getInt(idx) == 1))
-                val pp = prob.optInt(idx, 0)
-                v.setTextViewText(idRain[i], if (pp >= 20) "$pp%" else "")
+                val mm = prec.optDouble(idx, 0.0)
+                v.setTextViewText(idRain[i], if (mm >= 0.05) String.format(Locale.ITALY, "%.1f", mm) else "")
             }
             // etichetta giorno della prima cella visibile
             val dStart = fmt.parse(time.getString(start)); cal.time = dStart!!
