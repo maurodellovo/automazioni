@@ -54,6 +54,9 @@ object Meteo {
             Thread { if (scarica(ctx)) disegnaTutti(ctx) }.start()
     }
 
+    /** Riporta la striscia all'ora attuale. */
+    fun inizioOra(ctx: Context) { sp(ctx).edit().putInt("offset", 0).apply() }
+
     fun spostaOffset(ctx: Context, delta: Int) {
         val o = sp(ctx).getInt("offset", 0) + delta
         sp(ctx).edit().putInt("offset", o).apply()
@@ -85,9 +88,7 @@ object Meteo {
         val dati = sp(ctx).getString("dati", null)
         if (dati == null) {
             for (i in 0 until CELLE) { v.setTextViewText(idOra[i], "—"); v.setTextViewText(idTemp[i], ""); v.setTextViewText(idRain[i], ""); v.setImageViewResource(idIco[i], R.drawable.ic_m_nuvoloso) }
-            v.setViewVisibility(R.id.stato, android.view.View.VISIBLE)
-            v.setTextViewText(R.id.stato, "Tocca il nome per aggiornare")
-            v.setTextViewText(R.id.giorno, "")
+            v.setTextViewText(R.id.giorno, "Tocca il nome")
             return v
         }
         try {
@@ -120,7 +121,6 @@ object Meteo {
             // etichetta giorno della prima cella visibile
             val dStart = fmt.parse(time.getString(start)); cal.time = dStart!!
             v.setTextViewText(R.id.giorno, etichettaGiorno(cal))
-            v.setViewVisibility(R.id.stato, android.view.View.GONE)
         } catch (e: Exception) { Log.w("Meteo", e) }
         return v
     }
@@ -144,8 +144,8 @@ object Meteo {
 }
 
 class MeteoWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, am: AppWidgetManager, ids: IntArray) { Meteo.aggiorna(ctx) }
-    override fun onEnabled(ctx: Context) { Meteo.aggiorna(ctx, true) }
+    override fun onUpdate(ctx: Context, am: AppWidgetManager, ids: IntArray) { Meteo.inizioOra(ctx); Meteo.aggiorna(ctx) }
+    override fun onEnabled(ctx: Context) { Meteo.inizioOra(ctx); Meteo.aggiorna(ctx, true) }
 }
 
 class MeteoReceiver : android.content.BroadcastReceiver() {
