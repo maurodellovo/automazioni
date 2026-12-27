@@ -99,6 +99,15 @@
 
         <!-- Aggiornamenti delle app su GitHub: orari fissi e widget "Aggiorna" -->
         <receiver android:name=".AggiornaReceiver" android:exported="false" />
+        <!-- Widget "Meteo": previsioni orarie Finale Emilia -->
+        <receiver android:name=".MeteoWidget" android:exported="false" android:label="Meteo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_meteo_info" />
+        </receiver>
+        <receiver android:name=".MeteoReceiver" android:exported="false" />
+
         <receiver android:name=".AggiornaWidget" android:exported="false" android:label="Aggiorna">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
